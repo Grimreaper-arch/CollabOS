@@ -181,11 +181,38 @@ export const TOOLS = {
             host: m.host?.fullName, people: (m.participants || []).map((p) => p.fullName), project: m.project?.name, link: `/meet/${m.roomId}`
         }))
     },
-    read_chat: {
-        description: "Read recent messages from a project's chat channel, or the user's direct messages with one person. Use to summarize discussions.",
-        parameters: params({ project: str("Project name (for its channel)"), person: str("Person's name (for direct messages)"), limit: { type: "number", description: "How many recent messages, default 40, max 100" } }),
-        label: (a) => `Reading the chat ${a.project ? `in ${a.project}` : `with ${a.person}`}`,
+    recent_conversations: {
+        description: "The user's chats (project channels and direct messages) with recent activity, newest first: unread counts, who sent the last message, and the latest messages of each. Use for 'summarize my conversations', 'what did I miss', 'is anyone waiting for a reply from me'.",
+        parameters: params({ days: { type: "number", description: "Only chats active in this many days, default 14" }, per_chat: { type: "number", description: "Latest messages to include per chat, default 15, max 40" } }),
+        label: () => "Reading your recent conversations",
         run: async (ctx, a) => {
+            const since = Date.now() - Math.min(Math.max(a.days || 14, 1), 90) * 86400000;
+            const perChat = Math.min(Math.max(a.per_chat || 15, 1), 40);
+            const { channels, contacts } = await call(messages.listConversations, ctx);
+            const chats = [
+                ...channels.filter((c) => c.last).map((c) => ({ kind: "channel", name: c.name, query: { project: String(c._id) }, last: c.last, unread: 0 })),
+                ...contacts.filter((c) => c.last).map((c) => ({ kind: "direct", name: c.fullName, query: { user: String(c._id) }, last: c.last, unread: c.unread }))
+            ].filter((c) => new Date(c.last.at).getTime() >= since)
+                .sort((x, y) => new Date(y.last.at) - new Date(x.last.at))
+                .slice(0, 8);
+            if (!chats.length) return { chats: [], note: "No messages in this period." };
+            return {
+                chats: await Promise.all(chats.map(async (c) => ({
+                    chat: c.kind === "channel" ? `#${c.name} (project channel)` : `Direct messages with ${c.name}`,
+                    unreadByUser: c.unread || undefined,
+                    lastMessageFromUser: c.last.mine,
+                    messages: (await call(messages.listMessages, ctx, { query: c.query })).messages.slice(-perChat)
+                        .map((m) => ({ from: String(m.sender?._id) === String(ctx.user._id) ? "the user" : m.sender?.fullName, text: m.text, at: m.createdAt }))
+                })))
+            };
+        }
+    },
+    read_chat: {
+        description: "Read recent messages from ONE project's chat channel, or the user's direct messages with ONE person. Give project or person. For an overview of all chats use recent_conversations.",
+        parameters: params({ project: str("Project name (for its channel)"), person: str("Person's name (for direct messages)"), limit: { type: "number", description: "How many recent messages, default 40, max 100" } }),
+        label: (a) => a.project ? `Reading the chat in ${a.project}` : a.person ? `Reading the chat with ${a.person}` : "Reading a chat",
+        run: async (ctx, a) => {
+            if (!a.project && !a.person) fail("Say which project channel or person, or use recent_conversations for all chats.");
             const query = a.project ? { project: String((await findProject(ctx, a.project))._id) } : { user: String((await findPeople(ctx, [a.person]))[0]._id) };
             const list = (await call(messages.listMessages, ctx, { query })).messages;
             return list.slice(-Math.min(Math.max(a.limit || 40, 1), 100)).map((m) => ({ from: m.sender?.fullName, text: m.text, at: m.createdAt }));

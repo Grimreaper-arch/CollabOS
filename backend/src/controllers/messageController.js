@@ -85,7 +85,8 @@ export async function listMessages(req, res) {
     const filter = await conversationFilter(req, req.query);
     if (req.query.after) filter.createdAt = { $gt: new Date(req.query.after) };
 
-    const messages = await Message.find(filter).populate("sender", "fullName avatar").sort({ createdAt: 1 }).limit(200);
+    // The newest 200, returned oldest-first.
+    const messages = (await Message.find(filter).populate("sender", "fullName avatar").sort({ createdAt: -1 }).limit(200)).reverse();
     res.json({ messages });
 }
 
