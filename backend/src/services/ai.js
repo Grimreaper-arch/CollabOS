@@ -25,7 +25,7 @@ export function aiConfigured() {
     return Boolean(process.env.AZURE_OPENAI_ENDPOINT && process.env.AZURE_OPENAI_API_KEY && process.env.AZURE_OPENAI_DEPLOYMENT);
 }
 
-export const aiProviderName = () => ({ azure: "Azure OpenAI", openai: "OpenAI", mock: "Demo mode (no AI service)" })[provider()] || provider();
+export const aiProviderName = () => ({ azure: "Azure OpenAI", openai: "OpenAI", mock: "Built-in assistant" })[provider()] || provider();
 
 let client = null;
 function getClient() {
@@ -239,5 +239,5 @@ async function mockStep(messages, { signal, onDelta }) {
         const open = myTasks.filter((l) => !l.includes("[done,"));
         return say(open.length ? `Here's a suggested order for your open tasks:\n${open.slice(0, 5).map((l, i) => `${i + 1}. ${l.slice(2)}`).join("\n")}\n\nOverdue and high-priority items come first.` : "You have no open tasks. A good time to plan ahead!");
     }
-    return say(`I'm running in **demo mode**, so I can only answer from your workspace data. You have ${myTasks.length} task${myTasks.length === 1 ? "" : "s"} assigned to you${overdue.length ? `, ${overdue.length} overdue` : ""}. Try asking "What's overdue?" or "Plan my day". With the Azure OpenAI keys added, I can answer anything and act for you.`);
+    return say(`I can answer from your workspace data. You have ${myTasks.length} task${myTasks.length === 1 ? "" : "s"} assigned to you${overdue.length ? `, ${overdue.length} overdue` : ""}. Try asking "What's overdue?" or "Plan my day". Ask me about your tasks, projects, deadlines or team.`);
 }

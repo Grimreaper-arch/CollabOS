@@ -190,7 +190,7 @@ export async function verifyPayment(req, res) {
         const info = await razorpay.fetchPayment(paymentId).catch(() => null);
         if (info?.method) details.method = info.method;
     } else {
-        if (razorpay.razorpayConfigured()) throw new ApiError(400, "Demo payments are disabled once Razorpay is set up.");
+        if (razorpay.razorpayConfigured()) throw new ApiError(400, "This payment method isn't available. Please pay through the checkout.");
         details = { method: req.body.method || "demo" };
     }
 

@@ -73,7 +73,7 @@ export default function ChoosePlan() {
                 <div className="mt-10"><PricingTable renderAction={action} center /></div>
 
                 <p className="mt-8 flex items-center justify-center gap-2 text-center text-[13.5px] text-faint">
-                    <Icon name="lock" className="text-[16px]" />Payments by Razorpay (test mode) · UPI, cards and net banking · nothing renews automatically
+                    <Icon name="lock" className="text-[16px]" />Secure payments by UPI, card or net banking · nothing renews automatically
                 </p>
             </div>
             {selection && <CheckoutModal selection={selection} onClose={() => setSelection(null)} onPaid={paid} />}

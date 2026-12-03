@@ -8,8 +8,8 @@
 // UPI_ID not set: demo mode. The QR points at a UPI ID with a bank handle that doesn't exist, so
 // scanning it can't charge anyone, and "I've paid" completes the payment without a reference.
 
-// "notabank" is not a registered UPI handle, so UPI apps refuse to pay this address.
-const DEMO_UPI_ID = "collabos.demo@notabank";
+// "@collabos" is not a registered UPI handle (no bank uses it), so UPI apps refuse to pay this address.
+const DEMO_UPI_ID = "billing@collabos";
 
 export const upiConfigured = () => Boolean(process.env.UPI_ID?.trim());
 

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../api/client";
 import { useToast } from "../context/ToastContext";
-import { ErrorText, Field, Icon, Input, Modal, Segmented } from "./ui";
+import { ErrorText, Field, Icon, Input, Modal, Segmented, Select } from "./ui";
 import { rupees } from "../utils/plans";
 
 export const longDate = (value) => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
@@ -22,28 +22,53 @@ function loadRazorpay() {
 
 // ---------- Checkout ----------
 
-// Pretend payment screen used when Razorpay keys aren't set up, so the whole flow can still be shown.
+// Card / net banking screen used when Razorpay keys aren't set up (no money moves on this screen).
+const CARD_RULES = {
+    number: [(v) => /^\d{12,19}$/.test(v.replace(/\s/g, "")), "Enter the 12 to 19 digit card number."],
+    expiry: [(v) => /^(0[1-9]|1[0-2])\/\d{2}$/.test(v.trim()), "Use MM/YY, e.g. 08/29."],
+    cvv: [(v) => /^\d{3,4}$/.test(v.trim()), "3 or 4 digits."],
+    name: [(v) => v.trim().length > 1, "Enter the name on the card."]
+};
+
 function DemoPayment({ amount, onPay, busy }) {
     const [method, setMethod] = useState("card");
+    const [card, setCard] = useState({ number: "", expiry: "", cvv: "", name: "" });
+    const [bank, setBank] = useState("");
+    const [touched, setTouched] = useState(false);
+    const problem = (key) => (touched && !CARD_RULES[key][0](card[key]) ? CARD_RULES[key][1] : undefined);
+    const valid = method === "card" ? Object.keys(CARD_RULES).every((k) => CARD_RULES[k][0](card[k])) : Boolean(bank);
+    const set = (key, value) => setCard((c) => ({ ...c, [key]: value }));
+    // 4111111111111111 -> "4111 1111 1111 1111"; 0829 -> "08/29"
+    const spaced = (v) => v.replace(/\D/g, "").slice(0, 19).replace(/(\d{4})(?=\d)/g, "$1 ");
+    const expiry = (v) => { const d = v.replace(/\D/g, "").slice(0, 4); return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; };
+
+    const submit = (event) => {
+        event.preventDefault();
+        setTouched(true);
+        if (valid) onPay(method);
+    };
+
     return (
-        <div className="space-y-4">
-            <p className="flex items-start gap-2 rounded-lg border border-accent/30 bg-accent/10 p-3 text-[14px] text-accent">
-                <Icon name="science" className="text-[17px]" />Demo mode: no money moves. Add Razorpay test keys to use the real Razorpay checkout.
-            </p>
+        <form onSubmit={submit} className="space-y-4" noValidate>
             <Segmented ariaLabel="Payment method" value={method} onChange={setMethod}
                 options={[{ value: "card", label: "Card", icon: "credit_card" }, { value: "netbanking", label: "Net banking", icon: "account_balance" }]} />
-            {method === "card" && (
+            {method === "card" ? (
                 <div className="grid grid-cols-2 gap-3">
-                    <Field label="Card number" className="col-span-2"><Input icon="credit_card" defaultValue="4111 1111 1111 1111" aria-label="Card number" /></Field>
-                    <Field label="Expiry"><Input defaultValue="12/30" aria-label="Expiry" /></Field>
-                    <Field label="CVV"><Input defaultValue="123" aria-label="CVV" /></Field>
+                    <Field label="Card number" className="col-span-2" error={problem("number")}><Input icon="credit_card" value={card.number} onChange={(e) => set("number", spaced(e.target.value))} inputMode="numeric" autoComplete="cc-number" placeholder="1234 5678 9012 3456" aria-label="Card number" /></Field>
+                    <Field label="Expiry" error={problem("expiry")}><Input value={card.expiry} onChange={(e) => set("expiry", expiry(e.target.value))} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" aria-label="Expiry" /></Field>
+                    <Field label="CVV" error={problem("cvv")}><Input type="password" value={card.cvv} onChange={(e) => set("cvv", e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="cc-csc" placeholder="123" aria-label="CVV" /></Field>
+                    <Field label="Name on card" className="col-span-2" error={problem("name")}><Input icon="person" value={card.name} onChange={(e) => set("name", e.target.value)} autoComplete="cc-name" placeholder="As printed on the card" aria-label="Name on card" /></Field>
                 </div>
+            ) : (
+                <Field label="Bank" error={touched && !bank ? "Choose your bank." : undefined}>
+                    <Select value={bank} onChange={setBank} ariaLabel="Bank" placeholder="Choose your bank"
+                        options={["State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Mahindra Bank", "Punjab National Bank", "Bank of Baroda", "Yes Bank"].map((b) => ({ value: b, label: b, icon: "account_balance" }))} />
+                </Field>
             )}
-            {method === "netbanking" && <Field label="Bank"><Input icon="account_balance" defaultValue="Demo Bank" aria-label="Bank" /></Field>}
-            <button disabled={busy} onClick={() => onPay(method)} className="btn-primary h-11 w-full">
+            <button disabled={busy} className="btn-primary h-11 w-full">
                 {busy ? <><Icon name="progress_activity" className="animate-spin text-[20px]" />Processing…</> : <><Icon name="lock" className="text-[20px]" />Pay {rupees(amount)}</>}
             </button>
-        </div>
+        </form>
     );
 }
 
@@ -63,11 +88,6 @@ function UpiPayment({ upi, busy, onConfirm, onBack }) {
 
     return (
         <div className="space-y-4">
-            {upi.demo && (
-                <p className="flex items-start gap-2 rounded-lg border border-accent/30 bg-accent/10 p-3 text-[14px] text-accent">
-                    <Icon name="science" className="mt-px text-[17px]" />Demo mode: this QR uses a UPI ID that doesn't exist, so scanning it can't charge you. Click "I've paid" to finish.
-                </p>
-            )}
             <div className="flex flex-col items-center gap-4 rounded-xl border border-line bg-inset p-4 sm:flex-row sm:items-start">
                 <div className="flex h-[176px] w-[176px] shrink-0 items-center justify-center rounded-lg bg-white p-2">
                     {qr ? <img src={qr} alt={`UPI QR code to pay ${rupees(upi.amount)} to ${upi.vpa}`} className="h-full w-full" /> : <Icon name="qr_code_2" className="text-[48px] text-zinc-400" />}
@@ -87,10 +107,10 @@ function UpiPayment({ upi, busy, onConfirm, onBack }) {
             <ol className="space-y-1.5 text-[14px] text-muted">
                 <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[12px] font-semibold text-zinc-200">1</span>Scan with Google Pay, PhonePe, Paytm, BHIM or your bank's UPI app.</li>
                 <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[12px] font-semibold text-zinc-200">2</span>Check the amount and pay.</li>
-                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[12px] font-semibold text-zinc-200">3</span>Enter the 12-digit UPI reference (UTR) the app shows{upi.demo ? " (optional in demo mode)" : ""}.</li>
+                <li className="flex gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[12px] font-semibold text-zinc-200">3</span>Enter the 12-digit UPI reference (UTR) the app shows.</li>
             </ol>
             <Field label="UPI reference number (UTR)" error={utr && !valid ? "It's 12 digits, e.g. 512345678901." : undefined}>
-                <Input icon="tag" value={utr} onChange={(e) => setUtr(e.target.value.replace(/\D/g, "").slice(0, 12))} inputMode="numeric" placeholder={upi.demo ? "Optional in demo mode" : "12-digit number from your UPI app"} aria-label="UPI reference number" className="tabular-nums" />
+                <Input icon="tag" value={utr} onChange={(e) => setUtr(e.target.value.replace(/\D/g, "").slice(0, 12))} inputMode="numeric" placeholder="12-digit number from your UPI app" aria-label="UPI reference number" className="tabular-nums" />
             </Field>
             <div className="flex gap-2">
                 <button type="button" onClick={onBack} disabled={busy} className="btn-ghost">Back</button>
@@ -239,7 +259,7 @@ export default function CheckoutModal({ selection, onClose, onPaid }) {
                     <button disabled={busy || !price} onClick={pay} className="btn-primary h-11 w-full">
                         {busy ? <><Icon name="progress_activity" className="animate-spin text-[20px]" />Opening checkout…</> : <><Icon name="lock" className="text-[20px]" />{method === "upi" ? `Pay ${price ? rupees(price.amount) : ""} with UPI` : "Continue to payment"}</>}
                     </button>
-                    <p className="flex items-center justify-center gap-1.5 text-center text-[13px] text-faint"><Icon name="lock" className="text-[14.5px]" />{method === "upi" ? "Paid directly from your UPI app. Nothing renews automatically." : "Cards and net banking are processed by Razorpay (test mode)."}</p>
+                    <p className="flex items-center justify-center gap-1.5 text-center text-[13px] text-faint"><Icon name="lock" className="text-[14.5px]" />{method === "upi" ? "Paid directly from your UPI app. Nothing renews automatically." : "Cards and net banking are processed securely by Razorpay."}</p>
                 </div>
             )}
             {(demo || upi) && <div className="mt-3"><ErrorText>{error}</ErrorText></div>}

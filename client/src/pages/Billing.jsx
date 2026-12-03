@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import { Badge, Empty, ErrorText, Icon, PageHeader, PageSkeleton, Panel, Ring } from "../components/ui";
 import { formatBytes, rupees, USAGE_ROWS } from "../utils/plans";
 
-const METHOD_LABELS = { upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "Wallet", demo: "Demo" };
+const METHOD_LABELS = { upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "Wallet", demo: "Card" };
 
 // ---------- Current plan + usage ----------
 
@@ -126,7 +126,7 @@ function printInvoice({ payment, organization, planName, periodLabel }) {
     const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const html = `<!doctype html><html><head><title>Invoice ${esc(payment.invoiceNumber)}</title></head>
 <body style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:640px;margin:40px auto;color:#111;padding:0 20px">
-<div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h1 style="margin:0;font-size:22px">◆ CollabOS</h1><p style="color:#666;margin:4px 0 0">Tax invoice (demo)</p></div>
+<div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h1 style="margin:0;font-size:22px">◆ CollabOS</h1><p style="color:#666;margin:4px 0 0">Invoice</p></div>
 <div style="text-align:right"><p style="margin:0;font-weight:700">${esc(payment.invoiceNumber)}</p><p style="color:#666;margin:4px 0 0">${longDate(payment.paidAt)}</p></div></div>
 <hr style="margin:28px 0;border:none;border-top:1px solid #ddd">
 <p style="margin:0;color:#666">Billed to</p><p style="margin:4px 0 0;font-weight:600">${esc(organization.name)}</p><p style="margin:2px 0 0;color:#666">${esc(payment.user?.fullName)} · ${esc(payment.user?.email)}</p>
@@ -136,7 +136,6 @@ ${payment.discount ? row(`Coupon ${esc(payment.coupon)}`, `−${rupees(payment.d
 ${row("Total paid", rupees(payment.amount), true)}
 </table>
 <p style="margin-top:28px;color:#666;font-size:13px">Paid by ${esc(METHOD_LABELS[payment.method] || payment.method || "online payment")}${payment.razorpayPaymentId ? ` · Razorpay ${esc(payment.razorpayPaymentId)}` : ""}${payment.upiRef && payment.upiRef !== "DEMO" ? ` · UPI ref ${esc(payment.upiRef)}` : ""}.</p>
-<p style="color:#999;font-size:12px">This invoice was generated for a college project demo. No real money was charged.</p>
 <script>window.onload = () => window.print()</script></body></html>`;
     const win = window.open("", "_blank");
     if (!win) return false;
