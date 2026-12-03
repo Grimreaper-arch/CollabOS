@@ -8,7 +8,7 @@ const PLAN_ICONS = { starter: "eco", pro: "bolt", scale: "rocket_launch" };
 
 // The three plan cards with a monthly/yearly switch. Used on the landing page and the billing page.
 // renderAction(plan, period) returns the button for each card.
-export default function PricingTable({ renderAction, currentPlan }) {
+export default function PricingTable({ renderAction, currentPlan, center = false }) {
     const [data, setData] = useState(null);
     const [period, setPeriod] = useState("yearly");
 
@@ -21,7 +21,7 @@ export default function PricingTable({ renderAction, currentPlan }) {
     return (
         <div>
             {/* Monthly / yearly switch */}
-            <div className="flex justify-center sm:justify-start">
+            <div className={`flex justify-center ${center ? "" : "sm:justify-start"}`}>
                 <div role="radiogroup" aria-label="Billing period" className="inline-flex rounded-full border border-line bg-inset p-1">
                     {[["monthly", "Monthly", null], ["yearly", "Yearly", "2 months free"]].map(([value, label, perk]) => (
                         <button key={value} type="button" role="radio" aria-checked={period === value} onClick={() => setPeriod(value)}

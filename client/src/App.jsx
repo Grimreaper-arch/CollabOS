@@ -7,6 +7,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Welcome from "./pages/Welcome";
+import ChoosePlan from "./pages/ChoosePlan";
 import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import Dashboard from "./pages/Dashboard";
@@ -52,6 +53,8 @@ export default function App() {
 
                             {/* Logged in and part of an organization */}
                             <Route element={<RequireOrg />}>
+                                {/* Step 3 of sign-up, right after creating an organization */}
+                                <Route path="/choose-plan" element={<ChoosePlan />} />
                                 <Route element={<AppLayout />}>
                                     <Route path="/dashboard" element={<Dashboard />} />
                                     <Route path="/calendar" element={<Calendar />} />

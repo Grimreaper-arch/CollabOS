@@ -61,14 +61,13 @@ function Preview() {
 
 export default function Landing() {
     const { user } = useAuth();
-    const cta = user ? { to: "/dashboard", label: "Open CollabOS" } : { to: "/signup", label: "Get started free" };
 
     return (
         <div className="min-h-screen bg-page">
-            <header className="sticky top-0 z-30 border-b border-line-soft bg-page">
-                <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between px-6">
-                    <Link to="/" className="flex items-center gap-2.5 text-[16px] font-semibold text-white">
-                        <img className="h-6 w-6" src="/logo.svg" alt="" />CollabOS
+            <header className="sticky top-0 z-30 border-b border-line-soft bg-page/85 backdrop-blur-md">
+                <div className="mx-auto flex h-[68px] max-w-[1120px] items-center justify-between gap-4 px-5 sm:px-6">
+                    <Link to="/" className="flex items-center gap-2.5 text-[18px] font-semibold text-white">
+                        <img className="h-7 w-7" src="/logo.svg" alt="" />CollabOS
                     </Link>
                     <nav className="hidden items-center gap-7 text-[14.5px] text-muted md:flex">
                         <a href="#features" className="transition-colors hover:text-white">Features</a>
@@ -76,9 +75,15 @@ export default function Landing() {
                         <a href="#security" className="transition-colors hover:text-white">Access control</a>
                         <a href="#pricing" className="transition-colors hover:text-white">Pricing</a>
                     </nav>
-                    <div className="flex items-center gap-1.5">
-                        {!user && <Link to="/login" className="btn-ghost btn-sm">Sign in</Link>}
-                        <Link to={cta.to} className="btn-primary btn-sm">{user ? "Open app" : "Get started"}</Link>
+                    <div className="flex items-center gap-2">
+                        {user ? (
+                            <Link to="/dashboard" className="btn-primary h-11 px-5 text-[15px]">Open dashboard<Icon name="arrow_forward" className="text-[18px]" /></Link>
+                        ) : (
+                            <>
+                                <Link to="/login" className="btn-secondary h-11 px-5 text-[15px]"><Icon name="login" className="hidden text-[18px] sm:inline-block" />Sign in</Link>
+                                <Link to="/signup" className="btn-primary h-11 px-5 text-[15px]"><span>Get started<span className="hidden sm:inline"> free</span></span></Link>
+                            </>
+                        )}
                     </div>
                 </div>
             </header>
@@ -94,11 +99,24 @@ export default function Landing() {
                         <p className="mt-5 max-w-md text-[17px] leading-relaxed text-muted">
                             Tasks, chat, meetings, files and code in a single workspace, with roles that decide who can do what.
                         </p>
-                        <div className="mt-8 flex flex-wrap items-center gap-2">
-                            <Link to={cta.to} className="btn-primary h-10 px-4">{cta.label}</Link>
-                            <a href="#features" className="btn-secondary h-10 px-4">See what's inside</a>
-                        </div>
-                        <p className="mt-4 text-[14px] text-faint">Free for small teams. No card needed.</p>
+                        {user ? (
+                            <div className="mt-9 flex flex-wrap items-center gap-3">
+                                <Link to="/dashboard" className="btn-primary h-14 rounded-xl px-7 text-[17px]">Open your dashboard<Icon name="arrow_forward" className="text-[20px]" /></Link>
+                                <p className="text-[15px] text-muted">Signed in as <span className="text-zinc-200">{user.fullName}</span></p>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                                    <Link to="/signup" className="btn-primary h-14 rounded-xl px-7 text-[17px]">Get started free<Icon name="arrow_forward" className="text-[20px]" /></Link>
+                                    <Link to="/login" className="btn-secondary h-14 rounded-xl px-7 text-[17px]"><Icon name="login" className="text-[20px]" />Sign in</Link>
+                                </div>
+                                <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[14px] text-muted">
+                                    {["Free plan for small teams", "No card needed", "Set up in 2 minutes"].map((t) => (
+                                        <li key={t} className="flex items-center gap-1.5"><Icon name="check_circle" fill className="text-[17px] text-success" />{t}</li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
                     </div>
                     <Preview />
                 </section>
@@ -170,7 +188,7 @@ export default function Landing() {
                         <p className="mt-3 max-w-lg text-[15.5px] text-muted">A plan covers the whole organization. Pay by UPI, card or net banking.</p>
                         <div className="mt-10">
                             <PricingTable renderAction={(plan) => (
-                                <Link to={user ? "/billing" : "/signup"} className={plan.id === "pro" ? "btn-primary w-full" : "btn-secondary w-full"}>
+                                <Link to={user ? "/billing" : `/signup?plan=${plan.id}`} className={`${plan.id === "pro" ? "btn-primary" : "btn-secondary"} h-12 w-full text-[15.5px]`}>
                                     {plan.id === "starter" ? "Start for free" : `Get ${plan.name}`}
                                 </Link>
                             )} />
@@ -180,12 +198,24 @@ export default function Landing() {
 
                 {/* Closing */}
                 <section className="border-t border-line-soft">
-                    <div className="mx-auto flex max-w-[1120px] flex-col items-start justify-between gap-6 px-6 py-16 md:flex-row md:items-center">
-                        <div>
-                            <h2 className="text-[26px] leading-tight font-semibold text-white">Bring your team together.</h2>
-                            <p className="mt-2 text-[15px] text-muted">Create an account and your first project in a couple of minutes.</p>
+                    <div className="mx-auto max-w-[1120px] px-5 py-16 sm:px-6">
+                        <div className="card relative overflow-hidden p-8 text-center sm:p-12">
+                            <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: "radial-gradient(600px 240px at 50% 0%, rgb(54 198 181 / 0.16), transparent 70%)" }} />
+                            <div className="relative">
+                                <h2 className="text-[30px] leading-tight font-semibold text-white sm:text-[36px]">Bring your team together.</h2>
+                                <p className="mx-auto mt-3 max-w-md text-[16px] text-muted">Create an account, set up your organization and pick a plan. It takes a couple of minutes.</p>
+                                <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+                                    {user ? (
+                                        <Link to="/dashboard" className="btn-primary h-14 rounded-xl px-7 text-[17px]">Open your dashboard<Icon name="arrow_forward" className="text-[20px]" /></Link>
+                                    ) : (
+                                        <>
+                                            <Link to="/signup" className="btn-primary h-14 rounded-xl px-7 text-[17px]">Get started free<Icon name="arrow_forward" className="text-[20px]" /></Link>
+                                            <Link to="/login" className="btn-secondary h-14 rounded-xl px-7 text-[17px]"><Icon name="login" className="text-[20px]" />Sign in</Link>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
                         </div>
-                        <Link to={cta.to} className="btn-primary h-10 px-4">{cta.label}</Link>
                     </div>
                 </section>
             </main>

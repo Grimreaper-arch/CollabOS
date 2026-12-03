@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rememberPlan } from "./ChoosePlan";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AuthLayout, { GoogleButton, PasswordInput } from "../components/AuthLayout";
@@ -11,6 +12,8 @@ export default function Signup() {
     const navigate = useNavigate();
     // Invitation emails link here with ?email=… so the invited address is filled in.
     const [params] = useSearchParams();
+    // "Get Pro" on the landing page links here with ?plan=pro; it's offered again once the organization exists.
+    useState(() => rememberPlan(params.get("plan")));
     const [form, setForm] = useState({ ...EMPTY, email: params.get("email") || "" });
     const [terms, setTerms] = useState(false);
     const [error, setError] = useState("");

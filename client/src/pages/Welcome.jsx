@@ -33,8 +33,8 @@ export default function Welcome() {
         event.preventDefault();
         run(async () => {
             applySession(await api("/org", { method: "POST", body: form }));
-            toast.success(`Welcome to ${form.name}!`, "You're the Owner. Invite your team from the Organization page.");
-            navigate("/dashboard", { replace: true });
+            toast.success(`${form.name} is ready`, "You're its Owner. Now pick a plan.");
+            navigate("/choose-plan", { replace: true });
         });
     };
 
