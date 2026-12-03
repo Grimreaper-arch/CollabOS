@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { rememberPlan } from "./ChoosePlan";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AuthLayout, { GoogleButton, PasswordInput } from "../components/AuthLayout";
 import { ErrorText, Field, Icon, Input } from "../components/ui";
@@ -72,7 +72,7 @@ export default function Signup() {
 
                 <label className="flex cursor-pointer items-start gap-3 text-[14.5px] text-muted">
                     <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#36c6b5]" />
-                    I agree to the Terms of Service and Privacy Policy.
+                    <span>I agree to the <Link to="/terms" target="_blank" className="text-zinc-200 underline underline-offset-2 hover:text-white">Terms of Service</Link> and <Link to="/privacy" target="_blank" className="text-zinc-200 underline underline-offset-2 hover:text-white">Privacy Policy</Link>.</span>
                 </label>
 
                 <ErrorText>{error}</ErrorText>

@@ -223,7 +223,7 @@ export default function Landing() {
             <footer className="border-t border-line-soft">
                 <div className="mx-auto flex max-w-[1120px] flex-col justify-between gap-3 px-6 py-6 text-[14px] text-faint sm:flex-row">
                     <span>© {new Date().getFullYear()} CollabOS</span>
-                    <span>Built with MongoDB, Express, React and Node.js</span>
+                    <span className="flex gap-5"><Link to="/privacy" className="hover:text-white">Privacy</Link><Link to="/terms" className="hover:text-white">Terms</Link><span>Built with MongoDB, Express, React and Node.js</span></span>
                 </div>
             </footer>
         </div>

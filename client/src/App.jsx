@@ -24,6 +24,7 @@ import Billing from "./pages/Billing";
 import Meetings from "./pages/Meetings";
 import MeetingRoom from "./pages/MeetingRoom";
 import NotFound from "./pages/NotFound";
+import { Privacy, Terms } from "./pages/Legal";
 
 export default function App() {
     return (
@@ -32,6 +33,8 @@ export default function App() {
                 <BrowserRouter>
                     <Routes>
                         <Route path="/" element={<Landing />} />
+                        <Route path="/privacy" element={<Privacy />} />
+                        <Route path="/terms" element={<Terms />} />
 
                         {/* Only for visitors who are not logged in */}
                         <Route element={<GuestRoute />}>
