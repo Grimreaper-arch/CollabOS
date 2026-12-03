@@ -8,6 +8,7 @@
 //
 // Controllers call emitToUser / emitToProject / emitToOrg. Before the server starts (seed scripts,
 // tests) those do nothing.
+import { allowedOrigins } from "../config/env.js";
 import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import User from "../models/User.js";
@@ -128,7 +129,7 @@ async function onConnection(socket) {
 
 export function initRealtime(httpServer) {
     io = new Server(httpServer, {
-        cors: { origin: process.env.CLIENT_URL || "http://localhost:5173", credentials: true }
+        cors: { origin: allowedOrigins(), credentials: true }
     });
     io.use(authenticate);
     io.on("connection", (socket) => onConnection(socket).catch((error) => console.error("Socket error:", error.message)));

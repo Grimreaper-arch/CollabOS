@@ -1,6 +1,8 @@
-// Sends email with Nodemailer through a Gmail account (EMAIL_USER + an App Password in EMAIL_PASS).
-// Without those settings, emails are printed in the server console instead, so the app still
-// works on a machine that isn't set up for email (verification codes appear in the console).
+// Sends email in one of two ways:
+//   - Brevo's web API (BREVO_API_KEY): works on hosts that block email ports, like Render's free plan.
+//   - Gmail through Nodemailer (EMAIL_USER + an App Password in EMAIL_PASS): fine on a laptop.
+// With neither, emails are printed in the server console instead, so the app still works on a
+// machine that isn't set up for email (verification codes appear in the console).
 import nodemailer from "nodemailer";
 
 const APP_URL = () => process.env.CLIENT_URL || "http://localhost:5173";
@@ -10,12 +12,34 @@ function getTransporter() {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) return null;
     transporter ??= nodemailer.createTransport({
         service: "gmail",
-        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS.replace(/\s/g, "") }
+        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS.replace(/\s/g, "") },
+        // Give up quickly if the host blocks email ports, instead of making sign-up wait 2 minutes.
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 20000
     });
     return transporter;
 }
 
-export const emailConfigured = () => Boolean(getTransporter());
+const brevoKey = () => process.env.BREVO_API_KEY?.trim();
+// The sender must be an address verified in Brevo (Settings > Senders).
+const fromAddress = () => process.env.EMAIL_FROM?.trim() || process.env.EMAIL_USER?.trim();
+
+// One email through Brevo's transactional email API.
+async function sendWithBrevo({ to, subject, html, text }) {
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": brevoKey(), "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ sender: { name: "CollabOS", email: fromAddress() }, to: [{ email: to }], subject, htmlContent: html, ...(text ? { textContent: text } : {}) }),
+        signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(`Brevo ${response.status}: ${detail.message || response.statusText}`);
+    }
+}
+
+export const emailConfigured = () => Boolean((brevoKey() && fromAddress()) || getTransporter());
 
 // Escapes text before putting it into HTML (names and titles come from users).
 export const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -23,7 +47,7 @@ export const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&
 // Wraps content in the CollabOS email layout. `body` is HTML; `button` is { label, url }.
 function layout({ heading, body, button, footer = "" }) {
     const cta = button
-        ? `<p style="margin:28px 0 8px"><a href="${esc(button.url)}" style="display:inline-block;background:#a8a4ff;color:#0b0b10;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">${esc(button.label)}</a></p>`
+        ? `<p style="margin:28px 0 8px"><a href="${esc(button.url)}" style="display:inline-block;background:#1fa596;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">${esc(button.label)}</a></p>`
         : "";
     return `<!doctype html><html><body style="margin:0;background:#f4f4f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b">
 <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
@@ -41,8 +65,18 @@ ${cta}
 // so a mail problem can't break sign-up or invitations.
 export async function sendMail({ to, subject, heading, body, button, footer, text }) {
     const html = layout({ heading, body, button, footer });
-    const mailer = getTransporter();
 
+    if (brevoKey() && fromAddress()) {
+        try {
+            await sendWithBrevo({ to, subject, html, text });
+            return true;
+        } catch (error) {
+            console.error(`Email to ${to} failed:`, error.message);
+            return false;
+        }
+    }
+
+    const mailer = getTransporter();
     if (!mailer) {
         console.log(`\n[email not configured — would send]\n  To: ${to}\n  Subject: ${subject}\n  ${text || ""}\n`);
         return true;

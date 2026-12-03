@@ -17,12 +17,20 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
-      # The site's own address (CLIENT_URL) is taken from Render automatically.
+      # The website's address (your Vercel address). Used in email links, Google sign-in and allowed origins.
+      # If the website is served by this Render service itself, leave it empty: Render's address is used.
+      - key: CLIENT_URL
+        sync: false
       - key: MONGO_URI
         sync: false
       - key: EMAIL_USER
         sync: false
       - key: EMAIL_PASS
+        sync: false
+      # Render's free plan blocks Gmail, so email goes through Brevo's web API.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
         sync: false
       - key: RAZORPAY_KEY_ID
         sync: false

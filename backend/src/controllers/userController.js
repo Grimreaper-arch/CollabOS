@@ -5,7 +5,7 @@ import ApiError from "../utils/ApiError.js";
 import { setRefreshCookie, signToken } from "../middleware/auth.js";
 import { assertStrongPassword } from "../utils/password.js";
 import { matchesType } from "../utils/fileSignature.js";
-import { UPLOAD_ROOT } from "../middleware/upload.js";
+import { removeStored, sendStored, storeUpload } from "../services/storage.js";
 import { sendNewVerificationCode } from "./authController.js";
 
 const PROFILE_FIELDS = ["fullName", "email", "institution", "department", "phone", "bio"];
@@ -54,9 +54,17 @@ export async function uploadAvatar(req, res) {
     }
 
     const previous = req.user.avatar;
-    req.user.avatar = `/uploads/avatars/${req.file.filename}`;
+    const stored = await storeUpload(req.file, "avatars");
+    req.user.avatar = `/api/avatars/${stored.slice(3)}`;
     await req.user.save();
 
-    if (previous) await fs.rm(path.join(UPLOAD_ROOT, "avatars", path.basename(previous)), { force: true });
+    // Old pictures: "/api/avatars/<id>" lives in the database, "/uploads/avatars/<name>" on disk.
+    if (previous) await removeStored(previous.startsWith("/api/avatars/") ? `db:${path.basename(previous)}` : path.basename(previous), "avatars");
     res.json({ user: req.user });
+}
+
+// GET /api/avatars/:id — profile pictures are public, like on any website.
+export async function getAvatar(req, res) {
+    if (!/^[a-f0-9]{24}$/.test(req.params.id)) return res.status(404).json({ message: "Not found." });
+    await sendStored(res, `db:${req.params.id}`, "avatars", { cache: "public, max-age=604800, immutable" });
 }

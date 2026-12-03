@@ -1,5 +1,6 @@
 // Security middleware: request rate limits and protection against NoSQL injection.
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import jwt from "jsonwebtoken";
 
 const MINUTE = 60 * 1000;
 
@@ -18,10 +19,22 @@ function limiter({ windowMs, limit, message, keyGenerator }) {
     });
 }
 
-// Every API request: 1000 per 15 minutes per IP address.
+// When the website is hosted elsewhere (e.g. Vercel) and forwards /api here, many visitors arrive
+// from the same few proxy addresses. So limits are counted per person where we can tell who it is:
+// the signed-in user, or the email address being used, and only otherwise per address.
+const ip = (req) => ipKeyGenerator(req.ip);
+const email = (req) => String(req.body?.email || "").trim().toLowerCase();
+function userId(req) {
+    const token = req.get("authorization")?.replace(/^Bearer\s+/i, "");
+    // Only used to pick a counter, never to grant access (that's middleware/auth.js).
+    return token ? jwt.decode(token)?.id : null;
+}
+
+// Every API request: 1000 per 15 minutes per signed-in person (per address for everything else).
 export const apiLimiter = limiter({
     windowMs: 15 * MINUTE,
     limit: 1000,
+    keyGenerator: (req) => (userId(req) ? `user:${userId(req)}` : `ip:${ip(req)}`),
     message: "Too many requests. Please slow down and try again in a few minutes."
 });
 
@@ -33,12 +46,21 @@ export const loginLimiter = limiter({
     message: "Too many login attempts. Try again in 15 minutes."
 });
 
-// Sign-up, codes and password resets: 20 per 15 minutes per IP, so nobody can spam emails.
-export const authLimiter = limiter({
+// Sign-up, codes and password resets: 10 per 15 minutes for each email address or account,
+// so nobody can flood one inbox with codes...
+const perPerson = limiter({
     windowMs: 15 * MINUTE,
-    limit: 20,
+    limit: 10,
+    keyGenerator: (req) => (email(req) ? `email:${email(req)}` : userId(req) ? `user:${userId(req)}` : `ip:${ip(req)}`),
     message: "Too many attempts. Try again in 15 minutes."
 });
+// ...and a looser overall cap per address, so one machine can't send codes to endless addresses.
+const perAddress = limiter({
+    windowMs: 15 * MINUTE,
+    limit: 100,
+    message: "Too many attempts from this network. Try again in 15 minutes."
+});
+export const authLimiter = [perAddress, perPerson];
 
 // Running code: 20 runs a minute per person (used after login, so the key is the user).
 export const runLimiter = limiter({

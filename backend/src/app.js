@@ -1,4 +1,5 @@
 import path from "node:path";
+import { allowedOrigins } from "./config/env.js";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -19,6 +20,7 @@ import googleRoutes from "./routes/googleRoutes.js";
 import meetingRoutes from "./routes/meetingRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import { webhook as razorpayWebhook } from "./controllers/billingController.js";
+import { getAvatar } from "./controllers/userController.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 import { UPLOAD_ROOT } from "./middleware/upload.js";
 
@@ -50,8 +52,10 @@ app.use(helmet({
         }
     }
 }));
-app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173", credentials: true }));
+app.use(cors({ origin: allowedOrigins(), credentials: true }));
 app.use(cookieParser());
+// Profile pictures stored in the database (public, cached by browsers for a week, not rate limited).
+app.get("/api/avatars/:id", getAvatar);
 app.use("/api", apiLimiter);
 // Razorpay signs the exact bytes it sends, so its webhook needs the raw body (before express.json).
 app.post("/api/billing/webhook", express.raw({ type: "application/json" }), razorpayWebhook);

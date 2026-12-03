@@ -3,6 +3,8 @@ import { io } from "socket.io-client";
 import { getToken, refreshToken } from "../api/client";
 import { useAuth } from "./AuthContext";
 
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || undefined;
+
 const RealtimeContext = createContext({ socket: null, connected: false, online: new Set() });
 
 // One Socket.io connection per tab for the active organization. Reconnects with a fresh token
@@ -18,8 +20,11 @@ export function RealtimeProvider({ children }) {
 
     useEffect(() => {
         if (!orgId) return;
-        const s = io({
+        // Same address as the website by default. When the website is hosted separately (e.g. Vercel,
+        // which can't keep live connections open), VITE_SOCKET_URL points straight at the server.
+        const s = io(SOCKET_URL, {
             path: "/socket.io",
+            transports: ["websocket", "polling"],
             withCredentials: true,
             // A function, so every (re)connect sends the current token.
             auth: (send) => send({ token: getToken(), orgId })

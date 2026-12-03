@@ -1,16 +1,14 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import File from "../models/File.js";
 import Task from "../models/Task.js";
 import ApiError from "../utils/ApiError.js";
 import { can } from "../middleware/auth.js";
 import { canManageProject, canManageTask, getProjectFor, same } from "../utils/access.js";
 import { logActivity, notify } from "../utils/events.js";
-import { UPLOAD_ROOT } from "../middleware/upload.js";
+import { removeStored, sendStored, storeUpload } from "../services/storage.js";
 import { assertStorageFor } from "../services/plans.js";
 import { matchesType } from "../utils/fileSignature.js";
 
-const filePath = (file) => path.join(UPLOAD_ROOT, "files", file.storedName);
 
 // POST /api/projects/:id/files  (multipart form: field "file", optional "taskId")
 // Shared project files need "files.upload". With taskId it's a task submission,
@@ -18,6 +16,7 @@ const filePath = (file) => path.join(UPLOAD_ROOT, "files", file.storedName);
 export async function uploadProjectFile(req, res) {
     if (!req.file) throw new ApiError(400, "Choose a file to upload.");
 
+    let storedName = null;
     try {
         // The browser's claimed type must match the file's real contents.
         if (!(await matchesType(req.file.path, req.file.mimetype))) {
@@ -39,12 +38,13 @@ export async function uploadProjectFile(req, res) {
         // The organization's total storage is limited by its plan.
         await assertStorageFor(req.org, req.file.size);
 
+        storedName = await storeUpload(req.file, "files");
         const file = await File.create({
             project: project._id,
             task: task?._id || null,
             uploadedBy: req.user._id,
             originalName: req.file.originalname,
-            storedName: req.file.filename,
+            storedName,
             mimeType: req.file.mimetype,
             size: req.file.size
         });
@@ -56,8 +56,9 @@ export async function uploadProjectFile(req, res) {
 
         res.status(201).json({ file: await file.populate("uploadedBy", "fullName") });
     } catch (error) {
-        // The upload was rejected, so don't leave the file sitting on disk.
+        // The upload was rejected, so don't keep the file (on disk or in the database).
         await fs.rm(req.file.path, { force: true });
+        if (storedName) await removeStored(storedName, "files");
         throw error;
     }
 }
@@ -100,7 +101,7 @@ async function getFileFor(req, fileId) {
 // GET /api/files/:id/download
 export async function downloadFile(req, res) {
     const { file } = await getFileFor(req, req.params.id);
-    res.download(filePath(file), file.originalName);
+    await sendStored(res, file.storedName, "files", { filename: file.originalName, contentType: file.mimeType });
 }
 
 // DELETE /api/files/:id  (uploader, project manager, or files.delete_any)
@@ -109,7 +110,7 @@ export async function deleteFile(req, res) {
     const allowed = same(file.uploadedBy, req.user._id) || canManageProject(req, project) || can(req, "files.delete_any");
     if (!allowed) throw new ApiError(403, "Only the uploader, the project lead, or someone with 'files.delete_any' can delete this file.");
 
-    await fs.rm(filePath(file), { force: true });
+    await removeStored(file.storedName, "files");
     await file.deleteOne();
     res.json({ message: "File deleted." });
 }

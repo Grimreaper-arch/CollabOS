@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -9,8 +10,12 @@ import { limitsOf, planError } from "../services/plans.js";
 // backend/uploads, no matter which folder the server is started from.
 export const UPLOAD_ROOT = fileURLToPath(new URL("../../uploads", import.meta.url));
 
+// Multer saves each upload to a temporary folder first; services/storage.js then moves it into
+// MongoDB (or deletes it if the upload is rejected), so nothing is kept on the server's disk.
+const TEMP_DIR = path.join(os.tmpdir(), "collabos-uploads");
+
 function diskStorage(folder) {
-    const dir = path.join(UPLOAD_ROOT, folder);
+    const dir = path.join(TEMP_DIR, folder);
     fs.mkdirSync(dir, { recursive: true });
 
     return multer.diskStorage({

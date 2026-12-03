@@ -1,5 +1,3 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import Organization from "../models/Organization.js";
 import Role from "../models/Role.js";
 import Membership from "../models/Membership.js";
@@ -17,7 +15,7 @@ import Meeting from "../models/Meeting.js";
 import AiConversation from "../models/AiConversation.js";
 import CodeRun from "../models/CodeRun.js";
 import { DEFAULT_ROLES } from "../config/permissions.js";
-import { UPLOAD_ROOT } from "../middleware/upload.js";
+import { removeStored } from "./storage.js";
 import { logAudit } from "../utils/events.js";
 import { planSummary } from "./plans.js";
 
@@ -37,7 +35,7 @@ export async function deleteProjects(projectIds) {
     const taskIds = (await Task.find({ project: { $in: projectIds } }).select("_id")).map((t) => t._id);
     const files = await File.find({ project: { $in: projectIds } });
 
-    await Promise.all(files.map((f) => fs.rm(path.join(UPLOAD_ROOT, "files", f.storedName), { force: true })));
+    await Promise.all(files.map((f) => removeStored(f.storedName, "files")));
     await Promise.all([
         Comment.deleteMany({ task: { $in: taskIds } }),
         Task.deleteMany({ project: { $in: projectIds } }),
