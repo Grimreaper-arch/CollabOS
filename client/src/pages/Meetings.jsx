@@ -4,13 +4,13 @@ import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useSocketEvent } from "../context/RealtimeContext";
+import { useMeeting } from "../context/MeetingContext";
 import useApi from "../utils/useApi";
 import { PeoplePicker } from "../components/ProjectForms";
 import { Avatar, AvatarStack, Badge, DatePicker, Empty, ErrorText, Field, Icon, Input, Modal, PageHeader, PageSkeleton, Select, StatCard, Tabs, Toggle } from "../components/ui";
 import { todayYMD } from "../utils/dates";
 
 const DURATIONS = [15, 30, 45, 60, 90, 120];
-const when = (date) => new Date(date).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 function ScheduleForm({ limits, onDone, onCancel }) {
     const { user } = useAuth();
@@ -120,7 +120,7 @@ function meetingState(meeting) {
 }
 
 // An upcoming or live meeting: prominent, with everything needed to decide whether to join.
-function MeetingCard({ meeting, onCancel }) {
+function MeetingCard({ meeting, onCancel, inThisCall }) {
     const { now, start, live, joinable } = meetingState(meeting);
     const people = [meeting.host, ...meeting.participants].filter(Boolean);
     return (
@@ -130,7 +130,8 @@ function MeetingCard({ meeting, onCancel }) {
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                     <h3 className="truncate text-[16px] font-semibold text-ink">{meeting.title}</h3>
-                    {live ? <Badge tone="red"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger" />Live · {meeting.live} in the call</Badge>
+                    {inThisCall ? <Badge tone="green" icon="call">You're in this call</Badge>
+                        : live ? <Badge tone="red"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger" />Live · {meeting.live} in the call</Badge>
                         : joinable ? <Badge tone="teal" dot>Open to join</Badge>
                         : <Badge dot>{startsIn(meeting.startsAt)}</Badge>}
                 </div>
@@ -147,7 +148,7 @@ function MeetingCard({ meeting, onCancel }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
                 {meeting.meetLink && <a href={meeting.meetLink} target="_blank" rel="noreferrer" className="btn-ghost btn-sm" title="Open in Google Meet"><Icon name="open_in_new" className="text-[17px]" />Google Meet</a>}
-                <Link to={`/meet/${meeting.roomId}`} className={joinable ? "btn-primary" : "btn-secondary"}><Icon name="videocam" fill={joinable} className="text-[18px]" />{live ? "Join now" : joinable ? "Join" : "Open room"}</Link>
+                <Link to={`/meet/${meeting.roomId}`} className={joinable || inThisCall ? "btn-primary" : "btn-secondary"}><Icon name={inThisCall ? "open_in_full" : "videocam"} fill={joinable && !inThisCall} className="text-[18px]" />{inThisCall ? "Return to call" : live ? "Join now" : joinable ? "Join" : "Open room"}</Link>
                 {meeting.isHost && start > now && <button onClick={() => onCancel(meeting)} className="btn-icon hover:bg-danger/10 hover:text-danger" aria-label={`Cancel ${meeting.title}`} title="Cancel meeting"><Icon name="event_busy" /></button>}
             </div>
         </article>
@@ -182,8 +183,11 @@ export default function Meetings() {
     const [starting, setStarting] = useState(false);
     const [tab, setTab] = useState("upcoming");
 
-    // Someone started or ended a meeting: refresh the "Live" badges.
+    const call = useMeeting();
+    const activeRoom = call.phase === "in" ? call.roomId : null;
+    // Someone started, joined, left or ended a call: refresh the "Happening now" list.
     useSocketEvent("meeting:ring", () => reload());
+    useSocketEvent("meetings:changed", () => reload());
 
     if (loading && !data) return <PageSkeleton />;
     const meetings = data?.meetings || [];
@@ -198,6 +202,8 @@ export default function Meetings() {
     const next = upcoming[0];
 
     const startNow = async () => {
+        if (activeRoom && !confirm("You're already in a call. Leave it and start a new one?")) return;
+        if (activeRoom) { call.leave(); call.reset(); }
         setStarting(true);
         try {
             const { meeting } = await api("/meetings", { method: "POST", body: { instant: true, title: "Quick meeting", durationMinutes: limits.minutes ?? 60 } });
@@ -245,7 +251,7 @@ export default function Meetings() {
             {live.length > 0 && (
                 <section className="mt-6">
                     <h2 className="mb-2.5 flex items-center gap-2 text-[15px] font-semibold text-zinc-100"><span className="h-2 w-2 animate-pulse rounded-full bg-danger" />Happening now</h2>
-                    <div className="space-y-3">{live.map((m) => <MeetingCard key={m._id} meeting={m} onCancel={cancel} />)}</div>
+                    <div className="space-y-3">{live.map((m) => <MeetingCard key={m._id} meeting={m} onCancel={cancel} inThisCall={m.roomId === activeRoom} />)}</div>
                 </section>
             )}
 
@@ -259,7 +265,7 @@ export default function Meetings() {
                         {upcoming.map((m, i) => (
                             <div key={m._id}>
                                 {(i === 0 || dayKey(upcoming[i - 1]) !== dayKey(m)) && <p className={`eyebrow mb-2 ${i ? "mt-5" : ""} ${dayTitle(m) === "Today" ? "text-accent" : ""}`}>{dayTitle(m)}</p>}
-                                <MeetingCard meeting={m} onCancel={cancel} />
+                                <MeetingCard meeting={m} onCancel={cancel} inThisCall={m.roomId === activeRoom} />
                             </div>
                         ))}
                         <p className="pt-1 text-center text-[13.5px] text-faint">Rooms open 15 minutes before the start time.</p>

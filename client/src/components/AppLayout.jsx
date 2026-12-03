@@ -8,6 +8,8 @@ import NotificationBell from "./NotificationBell";
 import CommandPalette from "./CommandPalette";
 import UpgradeDialog from "./UpgradeDialog";
 import AssistantPanel from "./AssistantPanel";
+import CallDock from "./CallDock";
+import { MeetingProvider } from "../context/MeetingContext";
 import { RealtimeProvider, useRealtime, useSocketEvent } from "../context/RealtimeContext";
 
 const NAV = [
@@ -308,6 +310,7 @@ export default function AppLayout() {
 
     return (
         <RealtimeProvider>
+        <MeetingProvider>
         <div className="min-h-screen lg:flex">
             <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[99] focus:rounded-md focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-ink">Skip to content</a>
 
@@ -365,8 +368,10 @@ export default function AppLayout() {
             <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
             <UpgradeDialog />
             <MeetingRinger />
+            <CallDock />
             <AssistantPanel />
         </div>
+        </MeetingProvider>
         </RealtimeProvider>
     );
 }

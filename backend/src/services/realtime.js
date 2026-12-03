@@ -16,6 +16,7 @@ import Project from "../models/Project.js";
 import Message from "../models/Message.js";
 import Membership from "../models/Membership.js";
 import Meeting from "../models/Meeting.js";
+import Organization from "../models/Organization.js";
 import CodeFile from "../models/CodeFile.js";
 import * as Y from "yjs";
 import { canManageProject } from "../utils/access.js";
@@ -147,6 +148,31 @@ const meetingRooms = new Map();
 
 export const meetingRoomSize = (roomId) => meetingRooms.get(roomId)?.peers.size || 0;
 
+// Tells everyone in the organization that a call started, changed size or ended, so the Meetings
+// page can show "Happening now" without reloading.
+const announceMeetings = (orgId, roomId) => io?.to(`org:${orgId}`).emit("meetings:changed", { roomId, live: meetingRoomSize(roomId) });
+
+// The plan's time limit for a running call. Called when the call starts and whenever the plan may
+// have changed, so upgrading to Pro or Scale mid-call removes the countdown for everyone.
+function applyTimeLimit(roomId, room, limits) {
+    clearTimeout(room.timer);
+    room.timer = null;
+    if (limits.meetingMinutes === null) {
+        room.endsAt = null;
+    } else {
+        room.endsAt ??= new Date(room.startedAt.getTime() + limits.meetingMinutes * 60000);
+        room.timer = setTimeout(() => endMeeting(roomId, `The ${limits.meetingMinutes}-minute limit of the Starter plan was reached.`).catch(() => {}), Math.max(0, room.endsAt - Date.now()));
+    }
+    io?.to(`meet:${roomId}`).emit("meet:limits", { endsAt: room.endsAt });
+}
+
+// The organization's plan changed (e.g. a payment went through): update its running calls.
+export async function refreshMeetingLimits(orgId) {
+    const org = await Organization.findById(orgId);
+    if (!org) return;
+    meetingRooms.forEach((room, roomId) => { if (room.orgId === String(orgId)) applyTimeLimit(roomId, room, limitsOf(org)); });
+}
+
 async function endMeeting(roomId, reason) {
     const room = meetingRooms.get(roomId);
     if (!room) return;
@@ -154,7 +180,15 @@ async function endMeeting(roomId, reason) {
     meetingRooms.delete(roomId);
     io.to(`meet:${roomId}`).emit("meet:ended", { reason });
     io.in(`meet:${roomId}`).socketsLeave(`meet:${roomId}`);
+    announceMeetings(room.orgId, roomId);
     await Meeting.updateOne({ _id: room.meetingId }, { status: "ended", endedAt: new Date() });
+}
+
+function removePeer(roomId, room, socketId) {
+    room.peers.delete(socketId);
+    io.to(`meet:${roomId}`).emit("meet:peer-left", { socketId });
+    if (!room.peers.size) endMeeting(roomId, "Everyone left.").catch(() => {});
+    else announceMeetings(room.orgId, roomId);
 }
 
 function leaveMeeting(socket) {
@@ -162,10 +196,8 @@ function leaveMeeting(socket) {
     const room = roomId && meetingRooms.get(roomId);
     socket.data.meetingRoom = null;
     if (!room) return;
-    room.peers.delete(socket.id);
     socket.leave(`meet:${roomId}`);
-    socket.to(`meet:${roomId}`).emit("meet:peer-left", { socketId: socket.id });
-    if (!room.peers.size) endMeeting(roomId, "Everyone left.").catch(() => {});
+    removePeer(roomId, room, socket.id);
 }
 
 function registerMeetingHandlers(socket) {
@@ -180,29 +212,39 @@ function registerMeetingHandlers(socket) {
             const project = meeting.project ? await Project.findById(meeting.project) : null;
             if (!meeting.canJoin(userId, project)) return ack({ error: "You weren't invited to this meeting." });
 
-            const limits = limitsOf(access.org);
+            // The plan as it is now (it may have changed since this connection was opened).
+            const org = (await Organization.findById(orgId)) || access.org;
+            const limits = limitsOf(org);
             let room = meetingRooms.get(roomId);
+            // Coming back after a dropped connection: the old connection is still listed, so
+            // remove it first (it would otherwise linger as a frozen tile for everyone else).
+            if (room) {
+                for (const [oldId, peer] of room.peers) {
+                    if (peer.userId === userId && oldId !== socket.id && !io.sockets.sockets.get(oldId)?.connected) removePeer(roomId, room, oldId);
+                }
+                room = meetingRooms.get(roomId);
+            }
             if (room && room.peers.size >= limits.meetingParticipants) {
-                return ack({ error: `This meeting is full. The ${access.org.subscription?.plan === "starter" || !access.org.subscription?.plan ? "Starter" : "current"} plan allows ${limits.meetingParticipants} people per meeting.`, code: "PLAN_LIMIT" });
+                return ack({ error: `This meeting is full. Your plan allows ${limits.meetingParticipants} people per meeting.`, code: "PLAN_LIMIT" });
             }
             if (socket.data.meetingRoom) leaveMeeting(socket);
 
             if (!room) {
-                // First person in: the meeting goes live, and the plan's time limit starts counting.
-                const endsAt = limits.meetingMinutes === null ? null : new Date(Date.now() + limits.meetingMinutes * 60000);
-                room = { meetingId: meeting._id, orgId, endsAt, peers: new Map(), timer: null };
-                if (endsAt) room.timer = setTimeout(() => endMeeting(roomId, `The ${limits.meetingMinutes}-minute limit of the free plan was reached.`).catch(() => {}), endsAt - Date.now());
+                // First person in: the meeting goes live, and the plan's time limit (if any) starts counting.
+                room = { meetingId: meeting._id, orgId, startedAt: new Date(), endsAt: null, peers: new Map(), timer: null };
                 meetingRooms.set(roomId, room);
-                await Meeting.updateOne({ _id: meeting._id }, { status: "live", startedAt: new Date(), endedAt: null });
+                await Meeting.updateOne({ _id: meeting._id }, { status: "live", startedAt: room.startedAt, endedAt: null });
             }
+            applyTimeLimit(roomId, room, limits);
 
-            const me = { userId, name: user.fullName, avatar: user.avatar || "", audio: true, video: true, screen: false };
+            const me = { userId, name: user.fullName, avatar: user.avatar || "", audio: true, video: true, screen: false, joinedAt: Date.now() };
             const peers = [...room.peers.entries()].map(([socketId, peer]) => ({ socketId, ...peer }));
             room.peers.set(socket.id, me);
             socket.data.meetingRoom = roomId;
             socket.join(`meet:${roomId}`);
             socket.to(`meet:${roomId}`).emit("meet:peer-joined", { socketId: socket.id, ...me });
-            ack({ peers, endsAt: room.endsAt, selfId: socket.id });
+            announceMeetings(orgId, roomId);
+            ack({ peers, endsAt: room.endsAt, selfId: socket.id, startedAt: room.startedAt });
         } catch (error) {
             ack({ error: error.message });
         }

@@ -297,15 +297,17 @@ export default function AssistantPanel() {
     const context = CONTEXTS.find((c) => c.match.test(location.pathname));
     const title = conversations.find((c) => c._id === conversationId)?.title;
     const suggestions = [...(context?.prompts || []), ...GENERAL_PROMPTS.filter(([, p]) => !context?.prompts.some(([, q]) => q === p))].slice(0, 6);
-    // Keep the bubble clear of the message box, the code status bar and meeting controls.
-    const lifted = /^\/(messages|code|meet)/.test(location.pathname);
+    // Keep the bubble clear of the message box and the code status bar. In a call it would cover the
+    // call controls and chat, so it's hidden there (the top-bar button and Ctrl J still work).
+    const lifted = /^\/(messages|code)/.test(location.pathname);
+    const inCall = location.pathname.startsWith("/meet/");
 
     let lastGroup = null;
 
     return (
         <>
             {/* Floating bubble: on every page, opens the same panel as the top-bar button. */}
-            {!open && (
+            {!open && !inCall && (
                 <Tooltip label="Ask CollabOS · Ctrl J" side="left">
                     <button onClick={() => setOpen(true)} aria-label="Ask CollabOS"
                         className={`group fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[#2a9d7c] text-primary-ink shadow-[0_10px_28px_-8px_rgb(54_198_181/0.6),inset_0_1px_0_rgb(255_255_255/0.35)] transition-[transform,box-shadow,bottom] duration-200 hover:-translate-y-0.5 hover:scale-105 hover:shadow-[0_14px_34px_-8px_rgb(54_198_181/0.75),inset_0_1px_0_rgb(255_255_255/0.35)] active:scale-95 sm:right-6 ${lifted ? "bottom-24" : "bottom-5 sm:bottom-6"}`}>

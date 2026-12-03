@@ -1,3 +1,4 @@
+import { refreshMeetingLimits } from "../services/realtime.js";
 import { isUtr, upiConfigured, upiDetails } from "../services/upi.js";
 import Organization from "../models/Organization.js";
 import Payment from "../models/Payment.js";
@@ -147,6 +148,8 @@ async function activate(payment, details = {}) {
 
     org.subscription = { plan: payment.plan, period: payment.period, expiresAt: end, renewalReminderSentAt: null, expiredNoticeSentAt: null };
     await org.save();
+    // Calls already running pick up the new plan's limits (e.g. no time limit on Pro and Scale).
+    await refreshMeetingLimits(org._id).catch(() => {});
 
     const paidCount = await Payment.countDocuments({ status: "paid" });
     Object.assign(payment, details, {
