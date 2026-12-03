@@ -54,7 +54,8 @@ if errorlevel 1 (
 popd
 
 echo   Starting the server and the website (in minimized windows)...
-start "CollabOS API" /min /d "%~dp0backend" cmd /k npm run dev
+rem "npm start" runs the server once; "npm run dev" would restart it (and drop requests) whenever a file changes.
+start "CollabOS API" /min /d "%~dp0backend" cmd /k npm start
 start "CollabOS Web" /min /d "%~dp0client" cmd /k npm run dev
 
 echo   Waiting for the server...

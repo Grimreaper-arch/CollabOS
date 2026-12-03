@@ -28,16 +28,48 @@ export const setUnauthorizedHandler = (handler) => { onUnauthorized = handler; }
 // code can't read; the browser sends it) gets a new one. Parallel requests share one refresh.
 let refreshing = null;
 export function refreshToken() {
-    refreshing ??= fetch(`${API_URL}/api/auth/refresh`, { method: "POST", credentials: "include" })
+    refreshing ??= fetchWithRetry(`${API_URL}/api/auth/refresh`, { method: "POST", credentials: "include" }, true)
         .then((response) => (response.ok ? response.json() : Promise.reject(new Error("Session ended"))))
         .then(({ token }) => { setToken(token); return token; })
         .finally(() => { refreshing = null; });
     return refreshing;
 }
 
-// fetch with the login headers; on an expired token, refresh once and try again.
+// 502/503/504 come from whatever sits in front of the server (the dev proxy on a laptop, the host's
+// load balancer when deployed). They mean the server was briefly unreachable, usually while it was
+// restarting or waking up, so the request is worth sending again after a short pause.
+const UNREACHABLE = new Set([502, 503, 504]);
+const RETRY_DELAYS = [600, 1500, 3000, 5000];
+
+// Only requests that can safely be repeated are retried automatically: reading data, and the sign-in
+// steps (signing in twice just signs you in). Creating a task, sending a message etc. are not, so a
+// lost response can't turn into a duplicate.
+const RETRYABLE_POSTS = ["/auth/login", "/auth/refresh", "/auth/logout"];
+const canRetry = (path, method = "GET") => ["GET", "HEAD"].includes(method.toUpperCase()) || RETRYABLE_POSTS.includes(path);
+
+const pause = (ms, signal) => new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+});
+
+async function fetchWithRetry(url, init, retry) {
+    for (let attempt = 0; ; attempt++) {
+        const last = !retry || attempt >= RETRY_DELAYS.length;
+        try {
+            const response = await fetch(url, init);
+            if (last || !UNREACHABLE.has(response.status)) return response;
+        } catch (error) {
+            // A network error (server down, connection reset) also gets retried; a cancelled request doesn't.
+            if (last || error.name === "AbortError") throw error;
+        }
+        await pause(RETRY_DELAYS[attempt], init.signal);
+    }
+}
+
+// fetch with the login headers; retries brief outages; on an expired token, refresh once and try again.
 async function send(path, init = {}) {
-    const go = () => fetch(`${API_URL}/api${path}`, { ...init, headers: { ...authHeaders(), ...init.headers }, credentials: "include" });
+    const retry = canRetry(path, init.method);
+    const go = () => fetchWithRetry(`${API_URL}/api${path}`, { ...init, headers: { ...authHeaders(), ...init.headers }, credentials: "include" }, retry);
     let response = await go();
     if (response.status === 401 && getToken()) {
         const data = await response.clone().json().catch(() => ({}));
