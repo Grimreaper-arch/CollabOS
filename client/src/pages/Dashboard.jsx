@@ -174,11 +174,11 @@ export default function Dashboard() {
             <section className="mt-4 stats" aria-label="Workspace overview">
                 <StatCard label="Active projects" value={activeProjects.length} icon="folder" tone="primary" hint={`${projectList.length} in total`} onClick={() => navigate("/projects")} />
                 <StatCard label="Your open tasks" value={myPending.length} icon="pending_actions" tone="steel" hint={overdueTasks.length ? `${overdueTasks.length} overdue` : "Nothing overdue"} onClick={() => navigate("/tasks")} />
-                <StatCard label="Due in 7 days" value={dueThisWeek.length} icon="event_upcoming" tone="warning" hint={weekMeetings.length ? `Plus ${plural(weekMeetings.length, "meeting")}` : "No meetings this week"} onClick={() => navigate("/calendar")} />
+                <StatCard label="Due in 7 days" value={dueThisWeek.length} icon="event_upcoming" tone="warning" hint={weekMeetings.length ? `Plus ${plural(weekMeetings.length, "meeting")}` : dueThisWeek.length ? "No meetings this week" : "Nothing coming up"} onClick={() => navigate("/calendar")} />
                 <StatCard label="Team members" value={org.data?.counts.members ?? "–"} icon="group" tone="success" hint={org.data ? `${plural(org.data.counts.roles, "role")} in ${organization.name}` : " "} onClick={() => navigate("/organization")} />
             </section>
 
-            <section className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <section className="mt-4 grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px]">
                 <div className="min-w-0 space-y-4">
                     {/* My work */}
                     <Panel title="My work" icon="task_alt" bodyClassName="px-4 py-1"

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import useApi from "../utils/useApi";
 import { Avatar, DatePicker, ErrorText, Field, Icon, Input, Segmented, Select } from "./ui";
@@ -92,15 +94,20 @@ export function PeoplePicker({ people, selected, onChange }) {
 // Add people from the organization to a project.
 export function AddMembersForm({ project, onDone }) {
     const toast = useToast();
-    const { data } = useApi("/org/members");
+    const { can } = useAuth();
+    const { data, loading } = useApi("/org/members");
     const [selected, setSelected] = useState([]);
     const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
 
     const inProject = new Set([project.owner._id, ...project.members.map((m) => m._id)]);
     const candidates = (data?.members || []).filter((m) => !inProject.has(m.user._id)).map((m) => m.user);
 
     const submit = async (event) => {
         event.preventDefault();
+        if (busy || !selected.length) return;
+        setBusy(true);
+        setError("");
         try {
             const result = await api(`/projects/${project._id}/members`, { method: "POST", body: { userIds: selected } });
             toast.success(`${plural(result.added, "person", "people")} added`, project.name);
@@ -108,16 +115,33 @@ export function AddMembersForm({ project, onDone }) {
             onDone?.();
         } catch (e) {
             setError(e.message);
+        } finally {
+            setBusy(false);
         }
     };
 
+    if (loading && !data) return <p className="text-[15px] text-faint">Loading people…</p>;
+
+    // Nobody left to add: say so, and point to inviting new people instead of showing a dead button.
+    if (!candidates.length) {
+        return (
+            <div className="space-y-3">
+                <p className="text-[15px] text-muted">Everyone in your organization is already in this project.</p>
+                {can("members.invite") && (
+                    <Link to="/organization?tab=invitations" className="btn-secondary w-full"><Icon name="mail" className="text-[17px]" />Invite someone new</Link>
+                )}
+            </div>
+        );
+    }
+
     return (
         <form onSubmit={submit} className="space-y-4">
-            {candidates.length
-                ? <PeoplePicker people={candidates} selected={selected} onChange={setSelected} />
-                : <p className="text-[15px] text-muted">Everyone in your organization is already in this project.</p>}
+            <PeoplePicker people={candidates} selected={selected} onChange={setSelected} />
             <ErrorText>{error}</ErrorText>
-            <button disabled={!selected.length} className="btn-primary w-full"><Icon name="person_add" className="text-[17px]" />Add to project</button>
+            <button disabled={!selected.length || busy} className="btn-primary w-full">
+                <Icon name="person_add" className="text-[17px]" />
+                {busy ? "Adding…" : selected.length > 1 ? `Add ${selected.length} people` : "Add to project"}
+            </button>
         </form>
     );
 }
@@ -162,7 +186,7 @@ export function TaskForm({ projects = [], projectId, onDone, onCancel }) {
 
     return (
         <form onSubmit={submit} className="space-y-4">
-            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={100} required
+            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={100} required autoFocus
                 placeholder="What needs to be done?" aria-label="Task title"
                 className="w-full rounded-lg border border-transparent bg-transparent px-0 text-[20px] font-semibold text-ink outline-none placeholder:font-medium placeholder:text-faint" />
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={500}

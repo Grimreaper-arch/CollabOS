@@ -14,16 +14,19 @@ export function formatBytes(bytes) {
     return `${bytes} B`;
 }
 
+// 2000 → "2,000".
+export const num = (n) => Number(n).toLocaleString("en-IN");
+
 // One line per limit on a pricing card. null means unlimited.
 export const FEATURE_ROWS = [
-    ["projects", "folder_open", (v) => (v === null ? "Unlimited projects" : `${v} projects`)],
-    ["members", "group", (v) => (v === null ? "Unlimited members" : `Up to ${v} members`)],
+    ["projects", "folder_open", (v) => (v === null ? "Unlimited projects" : `${num(v)} projects`)],
+    ["members", "group", (v) => (v === null ? "Unlimited members" : `Up to ${num(v)} members`)],
     ["customRoles", "admin_panel_settings", (v) => (v === null ? "Unlimited custom roles" : v === 0 ? "5 built-in roles" : `${v} custom roles`)],
     ["storageBytes", "cloud", (v) => `${formatBytes(v)} storage`],
     ["maxFileBytes", "upload_file", (v) => `Files up to ${formatBytes(v)}`],
     ["meetingMinutes", "videocam", (v, l) => `${v === null ? "Unlimited" : `${v}-minute`} meetings · ${l.meetingParticipants} people`],
-    ["aiMessagesPerDay", "auto_awesome", (v) => (v === null ? "Unlimited AI assistant" : `${v} AI messages a day`)],
-    ["codeRunsPerDay", "play_circle", (v) => (v === null ? "Unlimited code runs" : `${v} code runs a day`)],
+    ["aiMessagesPerDay", "auto_awesome", (v) => (v === null ? "Unlimited AI assistant" : `${num(v)} AI messages a day`)],
+    ["codeRunsPerDay", "play_circle", (v) => (v === null ? "Unlimited code runs" : `${num(v)} code runs a day`)],
     ["auditDays", "history", (v) => (v === null ? "Full activity history" : v >= 365 ? "1 year of activity history" : `${v} days of activity history`)]
 ];
 

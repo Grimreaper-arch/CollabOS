@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Icon } from "./ui";
+import usePageTitle from "../utils/usePageTitle";
 
 // Layout shared by the sign-in, sign-up, verification and password reset pages: one centred
 // column, nothing competing with the form. (`title` and `text` are accepted for older callers.)
 export default function AuthLayout({ heading, subheading, tabs = true, children }) {
     const { pathname } = useLocation();
     const signup = pathname.startsWith("/signup");
+    usePageTitle(typeof heading === "string" ? heading : null);
     return (
         <div className="flex min-h-screen flex-col bg-page">
             <header className="flex h-14 items-center px-6">

@@ -73,7 +73,7 @@ export default function Projects() {
                     hint={projects.length ? `${projects.length - finished} active · ${finished} completed` : "None yet"}
                     percent={projects.length ? (finished / projects.length) * 100 : undefined} />
                 <StatCard label="Projects you lead" value={leading} icon="flag" tone="success"
-                    hint={projects.length ? `${Math.round((leading / projects.length) * 100)}% of what you can see` : "You'll lead the ones you create"} />
+                    hint={projects.length ? `Out of ${plural(projects.length, "project")} you can see` : "You'll lead the ones you create"} />
                 <StatCard label="Upcoming deadlines" value={upcoming.length} icon="event_upcoming" tone="warning"
                     hint={upcoming[0] ? `Next: ${upcoming[0].name} ${nextDays === 0 ? "today" : `in ${plural(nextDays, "day")}`}` : "Nothing due in the next 30 days"} />
                 <StatCard label="People" value={people.length} icon="group" tone="steel"

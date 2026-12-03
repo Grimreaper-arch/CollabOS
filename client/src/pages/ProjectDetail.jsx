@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, downloadFile } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContext";
 import useApi from "../utils/useApi";
 import TaskCard from "../components/TaskCard";
 import { AddMembersForm, ProjectForm, TaskForm } from "../components/ProjectForms";
@@ -20,6 +21,7 @@ const fileIcon = (mime) => FILE_ICONS[mime] || (mime.startsWith("image/") ? FILE
 function FilesTab({ project }) {
     const { can } = useAuth();
     const toast = useToast();
+    const confirm = useConfirm();
     const { data, error, reload } = useApi(`/projects/${project._id}/files`);
     useLiveReload(reload, project._id);
     const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ function FilesTab({ project }) {
     };
 
     const remove = async (file) => {
-        if (!confirm(`Delete ${file.originalName}?`)) return;
+        if (!(await confirm({ title: `Delete ${file.originalName}?`, message: "It's removed for everyone in the project.", confirmLabel: "Delete file", danger: true }))) return;
         try {
             await api(`/files/${file._id}`, { method: "DELETE" });
             toast.success("File deleted", file.originalName);
@@ -56,7 +58,7 @@ function FilesTab({ project }) {
     const files = data?.files || [];
 
     return (
-        <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        <div className="grid gap-6 grid-cols-1 xl:grid-cols-[1fr_340px]">
             <Panel title="Files" icon="folder" description={plural(files.length, "file")} bodyClassName="px-4 py-1.5">
                 <ErrorText>{error}</ErrorText>
                 <div className="rows">
@@ -108,8 +110,9 @@ function FilesTab({ project }) {
 
 function MembersTab({ project, onChange }) {
     const toast = useToast();
+    const confirm = useConfirm();
     const remove = async (member) => {
-        if (!confirm(`Remove ${member.fullName} from this project?`)) return;
+        if (!(await confirm({ title: `Remove ${member.fullName} from this project?`, message: "They'll stay in the organization but lose access to this project.", confirmLabel: "Remove", danger: true, icon: "person_remove" }))) return;
         try {
             await api(`/projects/${project._id}/members/${member._id}`, { method: "DELETE" });
             toast.success("Removed from project", member.fullName);
@@ -131,7 +134,7 @@ function MembersTab({ project, onChange }) {
     );
 
     return (
-        <div className={`grid gap-6 ${project.canManage ? "xl:grid-cols-[1fr_400px]" : ""}`}>
+        <div className={`grid grid-cols-1 gap-6 ${project.canManage ? "xl:grid-cols-[minmax(0,1fr)_400px]" : ""}`}>
             <Panel title="People" description={plural(project.members.length + 1, "person", "people")}>
                 <div className="grid gap-2.5 md:grid-cols-2">
                     {person(project.owner, <Badge tone="amber" icon="flag">Lead</Badge>)}
@@ -214,6 +217,7 @@ export default function ProjectDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
     const toast = useToast();
+    const confirm = useConfirm();
     const { data, error, loading, reload } = useApi(`/projects/${id}`);
     useLiveReload(reload, id);
     const [tab, setTab] = useState("board");
@@ -232,7 +236,7 @@ export default function ProjectDetail() {
     const health = projectHealth(project);
 
     const remove = async () => {
-        if (!confirm(`Delete "${project.name}"? All its tasks, files and messages will be removed.`)) return;
+        if (!(await confirm({ title: `Delete "${project.name}"?`, message: "All its tasks, files, code and messages are removed for everyone. This can't be undone.", confirmLabel: "Delete project", danger: true }))) return;
         await api(`/projects/${project._id}`, { method: "DELETE" });
         toast.success("Project deleted", project.name);
         navigate("/projects");

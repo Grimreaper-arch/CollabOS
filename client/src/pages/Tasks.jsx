@@ -56,7 +56,6 @@ export default function Tasks() {
     const mineDone = mine.length - mineOpen.length;
     const mineOverdue = mine.filter((t) => groupOf(t) === "overdue").length;
     const dueThisWeek = mineOpen.filter((t) => ["today", "week"].includes(groupOf(t))).length;
-    const delegated = list.filter((t) => t.assignedBy?._id === user._id && !t.isMine);
     const query = search.trim().toLowerCase();
 
     const filtered = list.filter((t) => {
@@ -84,7 +83,7 @@ export default function Tasks() {
                     percent={mine.length ? (mineDone / mine.length) * 100 : undefined} />
                 <StatCard label="Open" value={mineOpen.length} icon="pending_actions" tone="steel" hint={dueThisWeek ? `${dueThisWeek} due this week` : "Nothing due this week"} />
                 <StatCard label="Overdue" value={mineOverdue} icon="error" tone="danger" hint={mineOverdue ? "Past their due date" : "Nothing is late"} />
-                <StatCard label="Completed" value={mineDone} icon="task_alt" tone="success" hint={delegated.length ? `You've delegated ${delegated.length}` : "By you, so far"} />
+                <StatCard label="Completed" value={mineDone} icon="task_alt" tone="success" hint={mineDone ? "Finished by you" : "None finished yet"} />
             </section>
 
             <section className="card mt-6 flex flex-col gap-2 p-2 xl:flex-row xl:items-center" aria-label="Find tasks">

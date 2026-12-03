@@ -6,10 +6,12 @@ import { useToast } from "../context/ToastContext";
 import useApi from "../utils/useApi";
 import { ErrorText, Field, Icon, Input, Skeleton } from "../components/ui";
 import { formatDate } from "../utils/format";
+import usePageTitle from "../utils/usePageTitle";
 
 // Accept an invitation or create an organization (and become its Owner).
 // New accounts land here first (/welcome); members of an organization open it as /join to add another.
 export default function Welcome() {
+    usePageTitle("Get started");
     const { user, organization, applySession, logout } = useAuth();
     const toast = useToast();
     const navigate = useNavigate();

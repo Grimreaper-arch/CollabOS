@@ -227,19 +227,27 @@ export default function Messages() {
         socket.emit("typing", { [type]: activeId, typing: Boolean(value.trim()) });
     };
 
+    // The box clears straight away (so Enter pressed twice can't send the message twice) and the
+    // text comes back if sending fails.
+    const sendingRef = useRef(false);
     const send = async (event) => {
         event?.preventDefault();
-        if (!text.trim()) return;
+        if (!text.trim() || sendingRef.current) return;
+        sendingRef.current = true;
+        const draft = text;
+        setText("");
         try {
-            const { message } = await api("/messages", { method: "POST", body: { [type]: activeId, text } });
+            const { message } = await api("/messages", { method: "POST", body: { [type]: activeId, text: draft } });
             setMessages((prev) => ((prev || []).some((m) => m._id === message._id) ? prev : [...(prev || []), message]));
             notePreview({ ...message, sender: { _id: user._id, fullName: user.fullName }, project: type === "project" ? activeId : null, recipient: type === "user" ? activeId : null });
-            setText("");
             setError("");
             socket?.emit("typing", { [type]: activeId, typing: false });
             lastTypingSent.current = 0;
         } catch (e) {
+            setText((current) => current || draft);
             setError(e.message);
+        } finally {
+            sendingRef.current = false;
         }
     };
 

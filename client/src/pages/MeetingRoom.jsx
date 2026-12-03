@@ -144,7 +144,7 @@ export default function MeetingRoom() {
 
     if (call.phase !== "in") {
         return (
-            <div className="mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
+            <div className="mx-auto grid max-w-5xl items-center gap-8 grid-cols-1 lg:grid-cols-[1.4fr_1fr]">
                 <div>
                     <Tile name={call.user.fullName} user={call.user} stream={call.localStream} audio={call.mic} video={call.cam} self />
                     <div className="mt-4 flex justify-center gap-3">

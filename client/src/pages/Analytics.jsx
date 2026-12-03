@@ -213,7 +213,7 @@ export default function Analytics() {
                 )}
             </section>
 
-            <section className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <section className="mt-4 grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px]">
                 <Panel title="Tasks created and completed" icon="show_chart" description="Per week, for the last 8 weeks" action={range && <Badge icon="date_range">{range}</Badge>}>
                     <TrendChart weeks={trend} />
                 </Panel>

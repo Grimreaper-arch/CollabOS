@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api, setToken } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContext";
 import { PasswordInput } from "../components/AuthLayout";
 import { Avatar, Badge, ErrorText, Field, Icon, Input, PageHeader, Toggle } from "../components/ui";
 import { formatDate } from "../utils/format";
@@ -26,7 +27,7 @@ const SECTIONS = [
 // A titled block of settings with its explanation on the left (on wide screens).
 function Section({ id, title, description, children }) {
     return (
-        <section id={id} className="scroll-mt-20 grid gap-x-8 gap-y-4 border-t border-line-soft py-7 first:border-0 first:pt-0 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <section id={id} className="scroll-mt-20 grid gap-x-8 gap-y-4 border-t border-line-soft py-7 first:border-0 first:pt-0 grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)]">
             <div>
                 <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
                 <p className="mt-1 text-[14.5px] leading-relaxed text-muted">{description}</p>
@@ -102,6 +103,7 @@ function ProfileHeader() {
 function ProfileForm() {
     const { user, setUser } = useAuth();
     const toast = useToast();
+    const confirm = useConfirm();
     const navigate = useNavigate();
     const initial = () => Object.fromEntries([...FIELDS.map(([k]) => [k, user[k] || ""]), ["bio", user.bio || ""]]);
     const [form, setForm] = useState(initial);
@@ -114,7 +116,7 @@ function ProfileForm() {
 
     const save = async (event) => {
         event.preventDefault();
-        if (emailChanged && !confirm(`Change your email to ${form.email}? We'll send a code there, and you'll need to verify it before you can keep using CollabOS.`)) return;
+        if (emailChanged && !(await confirm({ title: `Change your email to ${form.email}?`, message: "We'll send a code there. You'll need to verify it before you can keep using CollabOS.", confirmLabel: "Change email", icon: "mail" }))) return;
         setBusy(true);
         setError("");
         try {
@@ -277,10 +279,11 @@ function NotificationPrefs() {
 function SessionPanel() {
     const { logout } = useAuth();
     const toast = useToast();
+    const confirm = useConfirm();
     const navigate = useNavigate();
 
     const signOutEverywhere = async () => {
-        if (!confirm("Sign out of CollabOS on every device, including this one?")) return;
+        if (!(await confirm({ title: "Sign out everywhere?", message: "You'll be signed out on every device, including this one.", confirmLabel: "Sign out everywhere", danger: true, icon: "logout" }))) return;
         try {
             await api("/auth/logout-all", { method: "POST" });
             logout();

@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
+import usePageTitle from "../utils/usePageTitle";
 
 export default function NotFound() {
+    usePageTitle("Page not found");
     return (
         <div className="dot-bg flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
             <p className="bg-primary bg-clip-text tabular-nums text-8xl font-semibold tracking-tighter text-transparent">404</p>

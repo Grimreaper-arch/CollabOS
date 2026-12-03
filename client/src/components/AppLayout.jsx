@@ -301,6 +301,13 @@ export default function AppLayout() {
 
     useEffect(() => setMobileNav(false), [location.pathname]);
 
+    // The browser tab shows where you are, e.g. "Website Redesign · Projects · CollabOS".
+    useEffect(() => {
+        const page = ALL_ITEMS.find((i) => location.pathname.startsWith(i.to))?.label
+            || (location.pathname.startsWith("/meet/") ? "Meeting" : null);
+        document.title = [crumb, page, "CollabOS"].filter(Boolean).join(" · ");
+    }, [location.pathname, crumb]);
+
     // Removed from the organization while using the app.
     if (!organization) return <Navigate to="/welcome" replace />;
 

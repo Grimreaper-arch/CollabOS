@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import PricingTable from "../components/PricingTable";
 import CheckoutModal from "../components/Checkout";
 import { Icon } from "../components/ui";
+import usePageTitle from "../utils/usePageTitle";
 
 // The plan picked on the landing page ("Get Pro") is remembered until the organization exists.
 export const PLAN_CHOICE_KEY = "collabos_plan_choice";
@@ -15,6 +16,7 @@ const STEPS = ["Account", "Organization", "Plan"];
 // Onboarding step 3, right after someone creates an organization: pick Starter, Pro or Scale.
 // Starter goes straight to the dashboard; a paid plan opens the payment screen first.
 export default function ChoosePlan() {
+    usePageTitle("Choose a plan");
     const { organization, refresh, can } = useAuth();
     const navigate = useNavigate();
     const [selection, setSelection] = useState(() => {

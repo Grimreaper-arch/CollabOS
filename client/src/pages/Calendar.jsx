@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import useApi from "../utils/useApi";
 import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContext";
 import TaskCard from "../components/TaskCard";
 import { Badge, Empty, Icon, PageHeader, PageSkeleton, Panel, PRIORITY, Segmented, StatCard, Toggle } from "../components/ui";
 import { WEEKDAYS, addDays, addMonths, daysFromToday, dueYMD, monthGrid, monthLabel, parseYMD, startOfMonth, toYMD, todayYMD } from "../utils/dates";
@@ -59,6 +60,7 @@ function ItemPill({ item }) {
 // Connect / sync / disconnect Google Calendar.
 function GoogleCalendarPanel({ status, onChange }) {
     const toast = useToast();
+    const confirm = useConfirm();
     const [busy, setBusy] = useState(false);
     const run = async (action) => {
         setBusy(true);
@@ -67,7 +69,7 @@ function GoogleCalendarPanel({ status, onChange }) {
     const connect = () => run(async () => { window.location.href = (await api("/google/connect-url")).url; });
     const sync = () => run(async () => { const { message } = await api("/google/sync", { method: "POST" }); toast.success("Synced", message); onChange(); });
     const disconnect = () => run(async () => {
-        if (!confirm("Disconnect Google Calendar? Events already added stay in your Google Calendar.")) return;
+        if (!(await confirm({ title: "Disconnect Google Calendar?", message: "CollabOS will stop syncing. Events already added stay in your Google Calendar.", confirmLabel: "Disconnect", danger: true }))) return;
         await api("/google/disconnect", { method: "POST" });
         toast.success("Google Calendar disconnected");
         onChange();
@@ -265,7 +267,7 @@ export default function Calendar() {
             <section className="mt-6 stats">
                 <StatCard label="Overdue" value={overdue.length} icon="error" tone="danger" hint={overdue.length ? "Needs attention" : "Nothing is late"} />
                 <StatCard label="Due today" value={dueToday.length} icon="today" tone="warning" hint={dueToday[0]?.title || "Nothing due today"} />
-                <StatCard label="Next 7 days" value={thisWeek.length} icon="date_range" tone="primary" hint={`${upcoming.length} items in the next two weeks`} />
+                <StatCard label="Next 7 days" value={thisWeek.length} icon="date_range" tone="primary" hint={upcoming.length ? `${upcoming.length === 1 ? "1 item" : `${upcoming.length} items`} in the next two weeks` : "Nothing in the next two weeks"} />
                 <article className="card flex items-center gap-3.5 p-4">
                     <span className={`tile ${alerts ? "tile-green" : ""}`}><Icon name={alerts ? "notifications_active" : "notifications_off"} className="text-[20px]" /></span>
                     <div className="min-w-0 flex-1">

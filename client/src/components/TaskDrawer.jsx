@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContext";
 import { Avatar, Badge, DatePicker, Drawer, DueChip, ErrorText, Icon, PriorityBadge, Select, Skeleton } from "./ui";
 import { formatDate, timeAgo, toDateInput } from "../utils/format";
 
@@ -88,6 +89,7 @@ function Property({ icon, label, children }) {
 // whoever manages the task (assigner, project lead, or "tasks.manage_all") can edit and delete it.
 export default function TaskDrawer({ task, open, onClose, onChanged }) {
     const toast = useToast();
+    const confirm = useConfirm();
     const { isMine, canManage } = task;
     const movable = isMine || canManage;
     const completed = task.status === "completed";
@@ -125,8 +127,8 @@ export default function TaskDrawer({ task, open, onClose, onChanged }) {
         () => api(`/tasks/${task._id}/status`, { method: "PATCH", body: { status: completed ? "pending" : "completed" } }),
         completed ? ["Task reopened", task.title] : ["Task completed", task.title]
     );
-    const remove = () => {
-        if (confirm(`Delete "${task.title}" for ${task.assignee?.fullName}?`)) run(() => api(`/tasks/${task._id}`, { method: "DELETE" }), ["Task deleted", task.title], true);
+    const remove = async () => {
+        if (await confirm({ title: `Delete "${task.title}"?`, message: `It's assigned to ${task.assignee?.fullName || "nobody"}. Its comments and files go with it.`, confirmLabel: "Delete task", danger: true })) run(() => api(`/tasks/${task._id}`, { method: "DELETE" }), ["Task deleted", task.title], true);
     };
     const submitFile = (event) => {
         const file = event.target.files[0];

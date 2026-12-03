@@ -7,7 +7,7 @@ import PricingTable from "../components/PricingTable";
 import CheckoutModal, { longDate } from "../components/Checkout";
 import { Link } from "react-router-dom";
 import { Badge, Empty, ErrorText, Icon, PageHeader, PageSkeleton, Panel, Ring } from "../components/ui";
-import { formatBytes, rupees, USAGE_ROWS } from "../utils/plans";
+import { formatBytes, num, rupees, USAGE_ROWS } from "../utils/plans";
 
 const METHOD_LABELS = { upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "Wallet", demo: "Card" };
 
@@ -23,12 +23,12 @@ function CurrentPlan({ billing, canManage }) {
     const allowances = [
         ["upload_file", "Largest file", formatBytes(limits.maxFileBytes)],
         ["videocam", "Meetings", `${limits.meetingMinutes === null ? "Unlimited" : `${limits.meetingMinutes} min`} · ${limits.meetingParticipants} people`],
-        ["auto_awesome", "Assistant", limits.aiMessagesPerDay === null ? "Unlimited" : `${limits.aiMessagesPerDay} messages a day`],
-        ["play_circle", "Code runs", limits.codeRunsPerDay === null ? "Unlimited" : `${limits.codeRunsPerDay} a day`]
+        ["auto_awesome", "Assistant", limits.aiMessagesPerDay === null ? "Unlimited" : `${num(limits.aiMessagesPerDay)} messages a day`],
+        ["play_circle", "Code runs", limits.codeRunsPerDay === null ? "Unlimited" : `${num(limits.codeRunsPerDay)} a day`]
     ];
 
     return (
-        <div className="grid items-stretch gap-4 xl:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="grid items-stretch gap-4 grid-cols-1 xl:grid-cols-[380px_minmax(0,1fr)]">
             {/* The subscription */}
             <section className="card relative flex flex-col overflow-hidden p-5">
                 <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: "radial-gradient(360px 180px at 100% 0%, rgb(54 198 181 / 0.14), transparent 70%)" }} />
@@ -99,7 +99,7 @@ function CurrentPlan({ billing, canManage }) {
                                     </p>
                                     <p className={`mt-1 text-[13px] ${tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-faint"}`}>
                                         {excluded ? "Available on paid plans" : unlimited ? "No limit on your plan" : tone === "danger" ? "Limit reached" : `${Math.round(percent)}% used`}
-                                        {usageKey === "members" && usage.pendingInvites > 0 && ` · ${usage.pendingInvites} pending invite${usage.pendingInvites === 1 ? "" : "s"} hold a seat`}
+                                        {usageKey === "members" && usage.pendingInvites > 0 && ` · ${usage.pendingInvites} pending invite${usage.pendingInvites === 1 ? " holds" : "s hold"} a seat`}
                                     </p>
                                 </div>
                             </div>

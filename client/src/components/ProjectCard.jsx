@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Avatar, AvatarStack, Badge, DueChip, Icon, ProgressBar } from "./ui";
 import { daysFromToday, dueYMD } from "../utils/dates";
-import { timeAgo } from "../utils/format";
+import { plural, timeAgo } from "../utils/format";
 
 // Each project gets a cover drawn from its id: one of four palette colours and one of six
 // geometric patterns. The same project always looks the same, so people learn to recognise it.
@@ -105,7 +105,7 @@ export function ProjectCard({ project }) {
 
                 <div className="mt-4">
                     <div className="mb-1.5 flex items-baseline justify-between">
-                        <span className="text-[13.5px] text-faint">{project.taskCount ? (project.canManage ? `${project.completedCount} of ${project.taskCount} tasks done` : `${project.completedCount} of your ${project.taskCount} tasks done`) : "No tasks yet"}</span>
+                        <span className="text-[13.5px] text-faint">{project.taskCount ? (project.canManage ? `${project.completedCount} of ${plural(project.taskCount, "task")} done` : `${project.completedCount} of your ${plural(project.taskCount, "task")} done`) : "No tasks yet"}</span>
                         <span className="text-[14.5px] font-semibold text-zinc-100 tabular-nums">{percent}%</span>
                     </div>
                     <ProgressBar percent={percent} tone={percent === 100 ? "bg-success" : undefined} />

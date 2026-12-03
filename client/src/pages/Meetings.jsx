@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContext";
 import { useSocketEvent } from "../context/RealtimeContext";
 import { useMeeting } from "../context/MeetingContext";
 import useApi from "../utils/useApi";
@@ -49,7 +50,7 @@ function ScheduleForm({ limits, onDone, onCancel }) {
     return (
         <form onSubmit={submit} className="space-y-4">
             <p className="eyebrow">What and when</p>
-            <Field label="Title"><Input icon="title" value={form.title} onChange={set("title")} required maxLength={100} placeholder="Sprint planning" aria-label="Title" /></Field>
+            <Field label="Title"><Input icon="title" value={form.title} onChange={set("title")} required autoFocus maxLength={100} placeholder="Sprint planning" aria-label="Title" /></Field>
             <div className="grid gap-4 sm:grid-cols-3">
                 <Field label="Date"><DatePicker value={form.date} onChange={set("date")} clearable={false} ariaLabel="Meeting date" /></Field>
                 <Field label="Start time"><Input icon="schedule" type="time" value={form.time} onChange={set("time")} required aria-label="Start time" /></Field>
@@ -177,6 +178,7 @@ function PastRow({ meeting }) {
 
 export default function Meetings() {
     const toast = useToast();
+    const confirm = useConfirm();
     const navigate = useNavigate();
     const { data, loading, error, reload } = useApi("/meetings");
     const [scheduling, setScheduling] = useState(false);
@@ -202,7 +204,7 @@ export default function Meetings() {
     const next = upcoming[0];
 
     const startNow = async () => {
-        if (activeRoom && !confirm("You're already in a call. Leave it and start a new one?")) return;
+        if (activeRoom && !(await confirm({ title: "Leave your current call?", message: "You're already in a call. You'll leave it to start a new one.", confirmLabel: "Leave and start new", icon: "call" }))) return;
         if (activeRoom) { call.leave(); call.reset(); }
         setStarting(true);
         try {
@@ -215,7 +217,7 @@ export default function Meetings() {
     };
 
     const cancel = async (meeting) => {
-        if (!confirm(`Cancel "${meeting.title}"? Everyone invited will be told.`)) return;
+        if (!(await confirm({ title: `Cancel "${meeting.title}"?`, message: "Everyone invited will be told it's cancelled.", confirmLabel: "Cancel meeting", cancelLabel: "Keep it", danger: true }))) return;
         try {
             await api(`/meetings/${meeting._id}`, { method: "DELETE" });
             toast.success("Meeting cancelled");

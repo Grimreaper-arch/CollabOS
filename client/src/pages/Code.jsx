@@ -4,6 +4,7 @@ import Editor from "@monaco-editor/react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContext";
 import { useLiveReload, useRealtime, useSocketEvent } from "../context/RealtimeContext";
 import useApi from "../utils/useApi";
 import CodeRunPanel from "../components/CodeRunPanel";
@@ -124,6 +125,7 @@ const EMPTY_RUN = { running: false, status: "", chunks: [], result: null, viewin
 
 export default function Code() {
     const toast = useToast();
+    const confirm = useConfirm();
     const { user } = useAuth();
     const { socket } = useRealtime();
     const [params, setParams] = useSearchParams();
@@ -274,8 +276,8 @@ export default function Code() {
         }
     };
 
-    const closeTab = (id) => {
-        if (dirtyIds.has(id) && !confirm("This file has unsaved changes. Close it anyway?")) return;
+    const closeTab = async (id) => {
+        if (dirtyIds.has(id) && !(await confirm({ title: "Close without saving?", message: "This file has unsaved changes. They'll be lost if you close it.", confirmLabel: "Close anyway", danger: true }))) return;
         const next = tabs.filter((t) => t !== id);
         collabs.current[id]?.destroy();
         delete collabs.current[id];
@@ -423,7 +425,7 @@ export default function Code() {
     };
 
     const removeFile = async (file) => {
-        if (!confirm(`Delete ${file.path}? Your teammates will lose it too.`)) return;
+        if (!(await confirm({ title: `Delete ${file.path}?`, message: "It's removed for everyone in the project.", confirmLabel: "Delete file", danger: true }))) return;
         try {
             await api(`/projects/${projectId}/code/${file._id}`, { method: "DELETE" });
             collabs.current[file._id]?.destroy();

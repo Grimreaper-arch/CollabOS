@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useConfirm } from "../context/ConfirmContext";
 import useApi from "../utils/useApi";
 import { Avatar, AvatarStack, Badge, Empty, ErrorText, Field, Icon, Input, Modal, Panel, Select, Skeleton, Spinner, StatCard, Tabs, Toggle } from "../components/ui";
 import { formatDate, plural, timeAgo } from "../utils/format";
@@ -14,6 +15,7 @@ const GROUP_ICONS = { Organization: "apartment", People: "group", Roles: "badge"
 function PeopleTab({ roles, members, onChange }) {
     const { user, role: myRole, can } = useAuth();
     const toast = useToast();
+    const confirm = useConfirm();
     const { data, error, loading, reload } = members;
     const [search, setSearch] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
@@ -33,7 +35,7 @@ function PeopleTab({ roles, members, onChange }) {
     };
 
     const remove = async (m) => {
-        if (!confirm(`Remove ${m.user.fullName} from the organization? They will lose access to all projects.`)) return;
+        if (!(await confirm({ title: `Remove ${m.user.fullName}?`, message: "They'll lose access to this organization and all its projects.", confirmLabel: "Remove", danger: true }))) return;
         try {
             await api(`/org/members/${m.user._id}`, { method: "DELETE" });
             toast.success("Member removed", m.user.fullName);
@@ -111,6 +113,7 @@ function RoleEditor({ role, groups, onSaved, onCancel }) {
         permissions: role?.permissions || []
     });
     const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
 
     const toggle = (key) => setForm((f) => ({
         ...f,
@@ -119,6 +122,8 @@ function RoleEditor({ role, groups, onSaved, onCancel }) {
 
     const save = async (event) => {
         event.preventDefault();
+        if (busy) return;
+        setBusy(true);
         try {
             if (role) await api(`/org/roles/${role._id}`, { method: "PUT", body: form });
             else await api("/org/roles", { method: "POST", body: form });
@@ -126,6 +131,8 @@ function RoleEditor({ role, groups, onSaved, onCancel }) {
             onSaved();
         } catch (e) {
             setError(e.message);
+        } finally {
+            setBusy(false);
         }
     };
 
@@ -134,7 +141,7 @@ function RoleEditor({ role, groups, onSaved, onCancel }) {
 
     return (
         <form onSubmit={save} className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-[1fr_170px]">
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-[1fr_170px]">
                 <Field label="Role name">
                     <Input icon="badge" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={40} placeholder="e.g. Team Lead" aria-label="Role name" autoFocus />
                 </Field>
@@ -185,7 +192,7 @@ function RoleEditor({ role, groups, onSaved, onCancel }) {
             <ErrorText>{error}</ErrorText>
             <div className="flex justify-end gap-2 border-t border-line-soft pt-4">
                 <button type="button" onClick={onCancel} className="btn-ghost">Cancel</button>
-                <button className="btn-primary"><Icon name="check" className="text-[17px]" />{role ? "Save role" : "Create role"}</button>
+                <button disabled={busy} className="btn-primary"><Icon name="check" className="text-[17px]" />{busy ? "Saving…" : role ? "Save role" : "Create role"}</button>
             </div>
         </form>
     );
@@ -194,6 +201,7 @@ function RoleEditor({ role, groups, onSaved, onCancel }) {
 function RolesTab({ roles, reload }) {
     const { can, role: myRole } = useAuth();
     const toast = useToast();
+    const confirm = useConfirm();
     const catalog = useApi("/org/permissions");
     const [editing, setEditing] = useState(null); // null = closed, {} = new, role = edit
     const [expanded, setExpanded] = useState(null);
@@ -202,7 +210,7 @@ function RolesTab({ roles, reload }) {
     const total = groups.reduce((sum, g) => sum + g.permissions.length, 0);
 
     const remove = async (role) => {
-        if (!confirm(`Delete the role "${role.name}"?`)) return;
+        if (!(await confirm({ title: `Delete the "${role.name}" role?`, message: "This can't be undone.", confirmLabel: "Delete role", danger: true }))) return;
         try {
             await api(`/org/roles/${role._id}`, { method: "DELETE" });
             toast.success("Role deleted", role.name);
@@ -244,7 +252,7 @@ function RolesTab({ roles, reload }) {
                                     <div className="flex shrink-0 items-center gap-5">
                                         <div className="text-right">
                                             <p className="text-[14.5px] font-semibold text-zinc-100 tabular-nums">{plural(r.memberCount, "person", "people")}</p>
-                                            <p className="text-[13px] text-faint">hold this role</p>
+                                            <p className="text-[13px] text-faint">{r.memberCount === 1 ? "holds" : "hold"} this role</p>
                                         </div>
                                         <div className="w-36">
                                             <div className="mb-1 flex justify-between text-[13px]"><span className="text-faint">Permissions</span><span className="font-medium text-zinc-300 tabular-nums">{full ? "All" : `${r.permissions.length}/${total}`}</span></div>
@@ -338,7 +346,7 @@ function InvitationsTab({ roles }) {
     const count = form.emails.split(/[\s,;]+/).filter((e) => e.includes("@")).length;
 
     return (
-        <div className="grid items-start gap-4 xl:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 grid-cols-1 xl:grid-cols-[400px_minmax(0,1fr)]">
             <Panel title="Invite people" icon="person_add" description="They join in one click from the email, or when they sign in with that address.">
                 <form onSubmit={send} className="space-y-4">
                     <Field label="Email addresses" hint="Separate several with commas or new lines.">
@@ -431,6 +439,7 @@ function AuditTab() {
 function SettingsTab({ onChange }) {
     const { organization, can, isOwner, refresh, applySession } = useAuth();
     const toast = useToast();
+    const confirm = useConfirm();
     const navigate = useNavigate();
     const members = useApi(isOwner ? "/org/members" : null);
     const [form, setForm] = useState({ name: organization.name, description: organization.description || "" });
@@ -458,7 +467,7 @@ function SettingsTab({ onChange }) {
 
     const transfer = async () => {
         const target = members.data.members.find((m) => m.user._id === newOwner);
-        if (!target || !confirm(`Make ${target.user.fullName} the Owner? You will take over their current role (${target.role.name}).`)) return;
+        if (!target || !(await confirm({ title: `Make ${target.user.fullName} the Owner?`, message: `They'll have full control of the organization, and you'll take their current role (${target.role.name}).`, confirmLabel: "Transfer ownership", danger: true, icon: "swap_horiz" }))) return;
         try {
             await api("/org/transfer-ownership", { method: "POST", body: { userId: newOwner } });
             await refresh();
@@ -469,7 +478,7 @@ function SettingsTab({ onChange }) {
     };
 
     const leave = async () => {
-        if (!confirm(`Leave ${organization.name}? You will lose access to all its projects.`)) return;
+        if (!(await confirm({ title: `Leave ${organization.name}?`, message: "You'll lose access to all its projects until someone invites you again.", confirmLabel: "Leave", danger: true, icon: "logout" }))) return;
         try {
             const session = await api("/org/leave", { method: "POST" });
             toast.success(`You left ${organization.name}`);

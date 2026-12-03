@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Icon } from "../components/ui";
 import PricingTable from "../components/PricingTable";
+import usePageTitle from "../utils/usePageTitle";
 
 const FEATURES = [
     { icon: "task_alt", title: "Projects and tasks", text: "Assign work with priorities and due dates, then move it across a Kanban board from to-do to done." },
@@ -60,6 +61,7 @@ function Preview() {
 }
 
 export default function Landing() {
+    usePageTitle(null);
     const { user } = useAuth();
 
     return (
@@ -90,7 +92,7 @@ export default function Landing() {
 
             <main>
                 {/* Hero */}
-                <section className="mx-auto grid max-w-[1120px] items-center gap-12 px-6 pt-20 pb-20 lg:grid-cols-[1.05fr_1fr] lg:pt-28">
+                <section className="mx-auto grid max-w-[1120px] items-center gap-12 px-6 pt-20 pb-20 grid-cols-1 lg:grid-cols-[1.05fr_1fr] lg:pt-28">
                     <div>
                         <p className="text-[14.5px] text-muted">The collaboration workspace for teams</p>
                         <h1 className="mt-4 text-[46px] leading-[1.05] font-semibold text-white sm:text-[58px]" style={{ letterSpacing: "-0.035em" }}>

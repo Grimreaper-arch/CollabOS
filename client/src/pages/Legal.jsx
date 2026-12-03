@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import usePageTitle from "../utils/usePageTitle";
 
 // The Privacy Policy and Terms of Service, public pages linked from sign-up, the landing page and
 // Google's sign-in screen. Written to describe what CollabOS actually does with data.
@@ -53,6 +54,7 @@ const TERMS = [
 ];
 
 function LegalPage({ title, sections }) {
+    usePageTitle(title);
     return (
         <div className="min-h-screen bg-page">
             <header className="border-b border-line-soft">
