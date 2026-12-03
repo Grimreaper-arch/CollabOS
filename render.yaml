@@ -27,8 +27,9 @@ services:
         sync: false
       - key: EMAIL_PASS
         sync: false
-      # Render's free plan blocks Gmail, so email goes through Brevo's web API.
-      - key: BREVO_API_KEY
+      # Render's free plan blocks normal Gmail sending, so email goes through the Gmail API:
+      # copy GMAIL_REFRESH_TOKEN from backend/.env after running "Connect Gmail.bat".
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
       - key: EMAIL_FROM
         sync: false

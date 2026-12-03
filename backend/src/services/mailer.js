@@ -1,7 +1,9 @@
-// Sends email in one of two ways:
-//   - Brevo's web API (BREVO_API_KEY): works on hosts that block email ports, like Render's free plan.
-//   - Gmail through Nodemailer (EMAIL_USER + an App Password in EMAIL_PASS): fine on a laptop.
-// With neither, emails are printed in the server console instead, so the app still works on a
+// Sends email using the first of these that is set up, falling back to the next if one fails:
+//   1. Gmail API (GMAIL_REFRESH_TOKEN, from "npm run gmail-auth"): your own Gmail, sent over HTTPS,
+//      so it works on hosts that block email ports, like Render's free plan. Lands in the Inbox.
+//   2. Brevo's web API (BREVO_API_KEY).
+//   3. Gmail through Nodemailer (EMAIL_USER + an App Password in EMAIL_PASS): fine on a laptop.
+// With none of them, emails are printed in the server console instead, so the app still works on a
 // machine that isn't set up for email (verification codes appear in the console).
 import nodemailer from "nodemailer";
 
@@ -21,8 +23,68 @@ function getTransporter() {
     return transporter;
 }
 
+// ---- 1. Gmail API ----
+const gmailToken = () => process.env.GMAIL_REFRESH_TOKEN?.trim();
+const gmailReady = () => Boolean(gmailToken() && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && fromAddress());
+let gmailAccess = { token: null, expires: 0 };
+
+// A short-lived access token from the long-lived refresh token, reused until it's about to expire.
+async function gmailAccessToken() {
+    if (gmailAccess.token && Date.now() < gmailAccess.expires - 60000) return gmailAccess.token;
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, refresh_token: gmailToken(), grant_type: "refresh_token" }),
+        signal: AbortSignal.timeout(15000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(`Gmail sign-in failed: ${data.error_description || data.error || response.status}. Run "npm run gmail-auth" again.`);
+    gmailAccess = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 };
+    return gmailAccess.token;
+}
+
+// Subjects and names may contain non-English characters, which email headers must encode.
+const header = (text) => (/^[\x20-\x7e]*$/.test(text) ? text : `=?UTF-8?B?${Buffer.from(text).toString("base64")}?=`);
+const wrap76 = (b64) => b64.replace(/.{76}/g, "$&\r\n");
+
+// Builds a standard email (text + HTML versions) and hands it to Gmail.
+async function sendWithGmail({ to, subject, html, text }) {
+    const boundary = `collabos-${Date.now().toString(36)}`;
+    const message = [
+        `From: ${header("CollabOS")} <${fromAddress()}>`,
+        `To: ${to}`,
+        `Subject: ${header(subject)}`,
+        "MIME-Version: 1.0",
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        "",
+        `--${boundary}`,
+        "Content-Type: text/plain; charset=UTF-8",
+        "Content-Transfer-Encoding: base64",
+        "",
+        wrap76(Buffer.from(text || subject).toString("base64")),
+        `--${boundary}`,
+        "Content-Type: text/html; charset=UTF-8",
+        "Content-Transfer-Encoding: base64",
+        "",
+        wrap76(Buffer.from(html).toString("base64")),
+        `--${boundary}--`
+    ].join("\r\n");
+
+    const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await gmailAccessToken()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ raw: Buffer.from(message).toString("base64url") }),
+        signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(`Gmail ${response.status}: ${data.error?.message || response.statusText}`);
+    }
+}
+
+// ---- 2. Brevo ----
 const brevoKey = () => process.env.BREVO_API_KEY?.trim();
-// The sender must be an address verified in Brevo (Settings > Senders).
+// The address emails come from: the Gmail account you connected, or a sender verified in Brevo.
 const fromAddress = () => process.env.EMAIL_FROM?.trim() || process.env.EMAIL_USER?.trim();
 
 // One email through Brevo's transactional email API.
@@ -39,7 +101,7 @@ async function sendWithBrevo({ to, subject, html, text }) {
     }
 }
 
-export const emailConfigured = () => Boolean((brevoKey() && fromAddress()) || getTransporter());
+export const emailConfigured = () => Boolean(gmailReady() || (brevoKey() && fromAddress()) || getTransporter());
 
 // Escapes text before putting it into HTML (names and titles come from users).
 export const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -65,29 +127,33 @@ ${cta}
 // so a mail problem can't break sign-up or invitations.
 export async function sendMail({ to, subject, heading, body, button, footer, text }) {
     const html = layout({ heading, body, button, footer });
+    const email = { to, subject, html, text };
 
-    if (brevoKey() && fromAddress()) {
+    // Each way of sending that is set up, in order; the next one is tried if one fails.
+    const ways = [
+        gmailReady() && ["Gmail API", () => sendWithGmail(email)],
+        brevoKey() && fromAddress() && ["Brevo", () => sendWithBrevo(email)],
+        getTransporter() && ["Gmail", () => getTransporter().sendMail({ from: `"CollabOS" <${process.env.EMAIL_USER}>`, to, subject, html, text })]
+    ].filter(Boolean);
+
+    if (!ways.length) {
+        console.log(`
+[email not configured — would send]
+  To: ${to}
+  Subject: ${subject}
+  ${text || ""}
+`);
+        return true;
+    }
+    for (const [name, send] of ways) {
         try {
-            await sendWithBrevo({ to, subject, html, text });
+            await send();
             return true;
         } catch (error) {
-            console.error(`Email to ${to} failed:`, error.message);
-            return false;
+            console.error(`Email to ${to} through ${name} failed:`, error.message);
         }
     }
-
-    const mailer = getTransporter();
-    if (!mailer) {
-        console.log(`\n[email not configured — would send]\n  To: ${to}\n  Subject: ${subject}\n  ${text || ""}\n`);
-        return true;
-    }
-    try {
-        await mailer.sendMail({ from: `"CollabOS" <${process.env.EMAIL_USER}>`, to, subject, html, text });
-        return true;
-    } catch (error) {
-        console.error(`Email to ${to} failed:`, error.message);
-        return false;
-    }
+    return false;
 }
 
 // ---- The emails CollabOS sends ----
