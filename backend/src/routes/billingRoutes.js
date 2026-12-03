@@ -14,6 +14,7 @@ router.get("/", billing.getBilling);
 router.post("/quote", billing.getQuote);
 router.post("/checkout", requirePermission("billing.manage"), billing.checkout);
 router.post("/verify", requirePermission("billing.manage"), billing.verifyPayment);
+router.post("/upi/confirm", requirePermission("billing.manage"), billing.confirmUpi);
 router.post("/payments/:id/fail", requirePermission("billing.manage"), billing.markFailed);
 router.get("/payments/:id", requirePermission("billing.manage"), billing.getInvoice);
 

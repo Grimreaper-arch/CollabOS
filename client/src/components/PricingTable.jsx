@@ -23,7 +23,7 @@ export default function PricingTable({ renderAction, currentPlan, center = false
             {/* Monthly / yearly switch */}
             <div className={`flex justify-center ${center ? "" : "sm:justify-start"}`}>
                 <div role="radiogroup" aria-label="Billing period" className="inline-flex rounded-full border border-line bg-inset p-1">
-                    {[["monthly", "Monthly", null], ["yearly", "Yearly", "2 months free"]].map(([value, label, perk]) => (
+                    {[["monthly", "Monthly", null], ["yearly", "Yearly", null]].map(([value, label, perk]) => (
                         <button key={value} type="button" role="radio" aria-checked={period === value} onClick={() => setPeriod(value)}
                             className={`flex h-8 items-center gap-2 rounded-full px-4 text-[14.5px] font-medium transition-colors ${period === value ? "bg-raised text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)]" : "text-muted hover:text-zinc-200"}`}>
                             {label}

@@ -17,10 +17,14 @@ const paymentSchema = new mongoose.Schema(
         currency: { type: String, default: "INR" },
         coupon: { type: String, default: "" },
         status: { type: String, enum: ["created", "paid", "failed"], default: "created" },
-        // "razorpay" for real (test-mode) payments, "demo" when Razorpay keys aren't set up.
-        provider: { type: String, enum: ["razorpay", "demo"], required: true },
+        // "razorpay" for real (test-mode) payments, "demo" when Razorpay keys aren't set up,
+        // "upi" for direct UPI payments by QR code (services/upi.js).
+        provider: { type: String, enum: ["razorpay", "demo", "upi"], required: true },
         razorpayOrderId: { type: String, default: "" },
         razorpayPaymentId: { type: String, default: "" },
+        // Direct UPI: the 12-digit reference number from the payer's UPI app, and whether it was a demo.
+        upiRef: { type: String, default: "" },
+        upiDemo: { type: Boolean, default: false },
         method: { type: String, default: "" },
         invoiceNumber: { type: String, default: "" },
         // The subscription period this payment covers.

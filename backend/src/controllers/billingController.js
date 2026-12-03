@@ -1,3 +1,4 @@
+import { isUtr, upiConfigured, upiDetails } from "../services/upi.js";
 import Organization from "../models/Organization.js";
 import Payment from "../models/Payment.js";
 import Membership from "../models/Membership.js";
@@ -63,10 +64,12 @@ export function getQuote(req, res) {
     res.json(quote(req.body.plan, req.body.period, req.body.coupon));
 }
 
-// POST /api/billing/checkout  body: { plan, period, coupon }  (billing.manage)
+// POST /api/billing/checkout  body: { plan, period, coupon, method? }  (billing.manage)
 // Creates a pending Payment and, with Razorpay set up, a Razorpay order for the browser to pay.
+// method "upi" pays by UPI QR code instead (services/upi.js).
 export async function checkout(req, res) {
     const price = quote(req.body.plan, req.body.period, req.body.coupon);
+    if (req.body.method === "upi") return startUpi(req, res, price);
     const provider = razorpay.razorpayConfigured() ? "razorpay" : "demo";
     const payment = await Payment.create({ ...price, org: req.org._id, user: req.user._id, provider });
 
@@ -91,6 +94,41 @@ export async function checkout(req, res) {
         organization: req.org.name,
         prefill: { name: req.user.fullName, email: req.user.email, contact: req.user.phone || "" }
     });
+}
+
+async function startUpi(req, res, price) {
+    const payment = await Payment.create({ ...price, org: req.org._id, user: req.user._id, provider: "upi", upiDemo: !upiConfigured() });
+    const reference = `CO${String(payment._id).slice(-10).toUpperCase()}`;
+    const upi = upiDetails({ amount: payment.amount, reference, note: `CollabOS ${PLANS[price.plan].name} ${PERIODS[price.period].label} ${req.org.name}` });
+    res.status(201).json({
+        provider: "upi",
+        paymentId: payment._id,
+        amount: payment.amount,
+        currency: payment.currency,
+        reference,
+        ...upi,
+        description: `${PLANS[price.plan].name} plan · ${PERIODS[price.period].label}`,
+        organization: req.org.name
+    });
+}
+
+// POST /api/billing/upi/confirm  body: { paymentId, utr }  (billing.manage)
+// The payer has paid in their UPI app. With a real UPI_ID the 12-digit reference is required;
+// in demo mode it's optional.
+export async function confirmUpi(req, res) {
+    const payment = await getPendingPayment(req);
+    if (payment.provider !== "upi") throw new ApiError(400, "This isn't a UPI payment.");
+    if (payment.status === "paid") return res.json({ payment, plan: planSummary(await Organization.findById(req.org._id)) });
+    if (payment.status === "failed") throw new ApiError(400, "This payment was cancelled. Start a new checkout.");
+
+    const utr = String(req.body.utr || "").trim();
+    if (!payment.upiDemo || utr) {
+        if (!isUtr(utr)) throw new ApiError(400, "Enter the 12-digit UPI reference number (UTR) shown in your UPI app after paying.");
+        if (await Payment.exists({ upiRef: utr, status: "paid" })) throw new ApiError(409, "That UPI reference has already been used for another payment.");
+    }
+
+    await activate(payment, { method: "upi", upiRef: utr || "DEMO" });
+    res.json({ payment, plan: planSummary(await Organization.findById(req.org._id)) });
 }
 
 // Marks a payment as paid and extends or changes the organization's plan. Safe to call twice

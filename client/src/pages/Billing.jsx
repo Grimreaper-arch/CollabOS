@@ -135,7 +135,7 @@ ${row(`CollabOS ${esc(planName)} plan (${esc(periodLabel.toLowerCase())})<br><sp
 ${payment.discount ? row(`Coupon ${esc(payment.coupon)}`, `−${rupees(payment.discount)}`) : ""}
 ${row("Total paid", rupees(payment.amount), true)}
 </table>
-<p style="margin-top:28px;color:#666;font-size:13px">Paid by ${esc(METHOD_LABELS[payment.method] || payment.method || "online payment")}${payment.razorpayPaymentId ? ` · Razorpay ${esc(payment.razorpayPaymentId)}` : ""}.</p>
+<p style="margin-top:28px;color:#666;font-size:13px">Paid by ${esc(METHOD_LABELS[payment.method] || payment.method || "online payment")}${payment.razorpayPaymentId ? ` · Razorpay ${esc(payment.razorpayPaymentId)}` : ""}${payment.upiRef && payment.upiRef !== "DEMO" ? ` · UPI ref ${esc(payment.upiRef)}` : ""}.</p>
 <p style="color:#999;font-size:12px">This invoice was generated for a college project demo. No real money was charged.</p>
 <script>window.onload = () => window.print()</script></body></html>`;
     const win = window.open("", "_blank");
