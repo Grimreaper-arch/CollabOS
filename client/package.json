@@ -24,6 +24,9 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
+    "@babel/core": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@rolldown/plugin-babel": "^0.2.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
